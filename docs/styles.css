@@ -1,38 +1,44 @@
-/* San Diego FC — Visual-First Matchday Pulse Stylesheet */
+/* San Diego FC — Editorial Club Analytics Stylesheet */
 
 :root {
-  --canvas: #F5F7FA;
+  --canvas: #F4F6F8;
   --surface: #FFFFFF;
-  --surface-alt: #EDF1F6;
-  --border: #E2E7EE;
-  --border-strong: #C7D1DC;
-  --ink: #0F172A;
+  --surface-alt: #EBEEF3;
+  --border: #DDE3EC;
+  --border-strong: #C2CBD8;
+  --ink: #0D1824;
   --ink-secondary: #334155;
-  --slate: #64748B;
-  --azul: #003A5D;
-  --azul-bright: #0B5584;
-  --azul-soft: #EBF3F9;
+  --slate: #5B6778;
+  --azul: #062A44;
+  --azul-bright: #0B4F7D;
+  --azul-soft: #E9F2F9;
   --amber: #C26D1F;
   --amber-bg: #FEF7ED;
   --amber-border: #F3D4B0;
-  --steel: #8A99A8;
+  --steel: #7E8E9F;
   --pos: #15803D;
   --pos-bg: #ECFDF5;
   --pos-border: #BBF7D0;
   --neg: #B91C1C;
   --neg-bg: #FEF2F2;
   --neg-border: #FECACA;
-  --radius: 9px;
-  --radius-sm: 6px;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --shadow-card: none;
+  --display: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sans: 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+::selection {
+  background: var(--azul);
+  color: #FFFFFF;
 }
 
 html,
@@ -42,20 +48,20 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 14.5px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
 .container {
   max-width: 1140px;
   margin: 0 auto;
-  padding: 0 18px;
+  padding: 0 20px;
 }
 
 .mono,
 .num {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -63,59 +69,60 @@ body {
   display: none !important;
 }
 
-/* Compact Masthead */
+/* Committed Club Azul Masthead */
 .masthead {
-  background: var(--surface);
-  border-top: 4px solid var(--azul);
-  border-bottom: 1px solid var(--border);
+  background: var(--azul);
+  color: #FFFFFF;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .masthead-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding-top: 12px;
-  padding-bottom: 11px;
+  gap: 16px;
+  padding-top: 16px;
+  padding-bottom: 15px;
   flex-wrap: wrap;
 }
 
 .masthead-title {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
 }
 
 .club-code {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 34px;
-  background: var(--azul);
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.04em;
   border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 
 .masthead h1 {
   margin: 0;
-  font-size: 19px;
+  font-family: var(--display);
+  font-size: 22px;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #FFFFFF;
+  line-height: 1.1;
 }
 
 .subtitle {
-  margin: 1px 0 0;
-  font-size: 12px;
-  color: var(--slate);
-  font-weight: 500;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.76);
+  font-weight: 400;
 }
 
 .masthead-meta {
@@ -132,11 +139,29 @@ body {
 }
 
 .meta-label {
-  font-size: 10.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--slate);
-  font-weight: 700;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.68);
+  font-weight: 500;
+}
+
+.masthead .meta-value {
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.masthead .live-pill {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+h2, h3, .section-title {
+  font-family: var(--display);
+  letter-spacing: -0.02em;
 }
 
 .meta-value {
