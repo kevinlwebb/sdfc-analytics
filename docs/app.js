@@ -1,4 +1,4 @@
-/* San Diego FC — Editorial Data Storytelling Client */
+/* San Diego FC — Visual-First Matchday Pulse Client */
 
 (function () {
   'use strict';
@@ -8,37 +8,38 @@
 
   const COLORS = {
     ink: '#0F172A',
-    slate: '#5B6778',
+    slate: '#64748B',
     grid: '#E6EBF0',
-    axis: '#C9D2DC',
+    axis: '#C7D1DC',
     azul: '#003A5D',
     amber: '#C26D1F',
     steel: '#8A99A8',
-    pos: '#166534',
+    pos: '#15803D',
     neg: '#B91C1C',
   };
 
   const METRIC_EXPLAINERS = {
     xg: {
       title: 'Expected Goals (xG)',
-      text: 'Measures how likely each shot is to become a goal based on distance, angle, and buildup. Higher xG means better scoring chances.',
+      text: 'Shot quality metric measuring how likely each attempt is to be scored based on location, angle, and buildup.',
     },
     xpts: {
       title: 'Expected Points (xPts)',
-      text: 'How many points a team would typically earn based on the quality of chances created and conceded — great for separating skill from luck.',
+      text: 'Points a team would typically earn from its chance quality. Actual Pts minus xPts separates clinical finishing from bad luck.',
     },
     xgd: {
       title: 'Expected Goal Differential (xGD)',
-      text: 'San Diego FC’s Expected Goals minus opponent Expected Goals. Positive xGD means SDFC created the better scoring chances.',
+      text: 'SDFC xG minus opponent xG. Positive xGD means San Diego FC created the better scoring chances.',
     },
     gplus: {
       title: 'Goals Added (g+)',
-      text: 'Measures how much a player’s passing, dribbling, shooting, and defending increases their team’s chance of scoring (or preventing goals) versus an average MLS player at the same position.',
+      text: 'Total value added by a player across passing, dribbling, shooting, and defending versus an average MLS player at the same position.',
     },
   };
 
   let DATA = null;
-  let activeCumSeason = '2026';
+  let activeCumSeason = null;
+  let spotlightMatchNum = null;
   let activePopoverBtn = null;
 
   const sortState = {
@@ -82,6 +83,14 @@
     return Math.round(val).toLocaleString('en-US');
   }
 
+  function fmtShortDate(iso) {
+    if (!iso) return '—';
+    const parts = iso.split('-').map(Number);
+    if (parts.length !== 3) return iso;
+    const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
+
   function deltaClass(val) {
     if (val === null || val === undefined || val === 0) return 'muted';
     return val > 0 ? 'pos-text' : 'neg-text';
@@ -121,10 +130,8 @@
   /* ---------- Plain-English Metric Popovers (?) ---------- */
 
   function showMetricPopover(btn) {
-    const key = btn.dataset.metric;
-    const info = METRIC_EXPLAINERS[key];
+    const info = METRIC_EXPLAINERS[btn.dataset.metric];
     if (!info) return;
-
     const pop = document.getElementById('metricPopover');
     pop.innerHTML = `<strong>${esc(info.title)}</strong>${esc(info.text)}`;
     pop.classList.remove('hidden');
@@ -146,8 +153,7 @@
   }
 
   function hideMetricPopover() {
-    const pop = document.getElementById('metricPopover');
-    pop.classList.add('hidden');
+    document.getElementById('metricPopover').classList.add('hidden');
     if (activePopoverBtn) {
       activePopoverBtn.classList.remove('active');
       activePopoverBtn = null;
@@ -161,9 +167,7 @@
     });
     document.addEventListener('mouseout', (e) => {
       const btn = e.target.closest('.help-tip');
-      if (btn && activePopoverBtn === btn && !btn.dataset.pinned) {
-        hideMetricPopover();
-      }
+      if (btn && activePopoverBtn === btn && !btn.dataset.pinned) hideMetricPopover();
     });
     document.addEventListener('focusin', (e) => {
       const btn = e.target.closest('.help-tip');
@@ -294,146 +298,176 @@
     updateHeaderIcons();
   }
 
-  /* ---------- Tab 1: The Story (Overview) ---------- */
+  /* ======================================================
+     TOP-OF-PAGE MATCHDAY PULSE STRIP
+     ====================================================== */
 
-  function renderOverview() {
-    const story = DATA.story;
-    const s25 = DATA.seasons['2025'];
-    const s26 = DATA.seasons['2026'];
-    const yoy = DATA.seasons.yoy_delta;
+  function selectMatchSpotlight(matchNum) {
+    const target = DATA.match_log.find((m) => m.match_num === matchNum) || DATA.latest_match;
+    if (!target) return;
+    spotlightMatchNum = target.match_num;
+    renderSpotlight(target);
+    renderMomentumChips();
+    renderMatchXgdChart();
+    renderMatchLogTable();
+  }
 
-    // Hero Story Card
-    document.getElementById('heroHeadline').textContent = story.hero_headline;
-    document.getElementById('heroDek').textContent = story.hero_dek;
-    document.getElementById('heroUpdatedPill').textContent =
-      DATA.meta.latest_match_date ? `Through ${DATA.meta.latest_match_date}` : 'Live ASA Data';
+  function renderSpotlight(match) {
+    if (!match) return;
+    const isLatest = DATA.latest_match && match.match_num === DATA.latest_match.match_num;
 
-    // Last 5 Matches Form Strip
-    const form = story.recent_form;
-    document.getElementById('recentFormRecord').textContent = `${form.record} (${form.points}/${form.max_points} pts)`;
-    document.getElementById('recentFormVerdict').textContent = form.verdict;
-    document.getElementById('recentFormDots').innerHTML = form.matches
+    document.getElementById('spotlightKicker').textContent = isLatest ? 'Latest Match' : 'Match Spotlight';
+    document.getElementById('spotlightMatchNum').textContent = `M${match.match_num}`;
+    document.getElementById('resetSpotlightBtn').classList.toggle('hidden', isLatest);
+
+    const resEl = document.getElementById('spotlightResult');
+    resEl.textContent = match.result;
+    resEl.className = `res-pill res-${match.result}`;
+
+    document.getElementById('spotlightScore').textContent =
+      `SD ${match.sdfc_goals} – ${match.opp_goals} ${match.opponent_abbr}`;
+    document.getElementById('spotlightDateVenue').textContent =
+      `${fmtShortDate(match.date)} · ${match.venue === 'H' ? 'Home' : 'Away'}`;
+
+    const sXg = Number(match.sdfc_xg || 0);
+    const oXg = Number(match.opp_xg || 0);
+    const totalXg = sXg + oXg;
+    const sdfcPct = totalXg > 0 ? Math.max(8, Math.min(92, (sXg / totalXg) * 100)) : 50;
+
+    document.getElementById('spotlightSdfcXg').textContent = `SD ${sXg.toFixed(2)} xG`;
+    document.getElementById('spotlightOppXg').textContent = `${oXg.toFixed(2)} xG ${match.opponent_abbr}`;
+
+    const xgdEl = document.getElementById('spotlightXgd');
+    xgdEl.textContent = `xGD ${fmtSigned(match.xg_diff, 2)}`;
+    xgdEl.className = `tug-xgd mono ${deltaClass(match.xg_diff)}`;
+
+    document.getElementById('tugBarSdfc').style.width = `${sdfcPct.toFixed(1)}%`;
+    document.getElementById('tugBarOpp').style.width = `${(100 - sdfcPct).toFixed(1)}%`;
+
+    const tagEl = document.getElementById('spotlightMicroTag');
+    tagEl.textContent = match.micro_tag || `${match.result} vs ${match.opponent_abbr}`;
+    let tagTone = '';
+    if (match.result === 'W') tagTone = 'tag-pos';
+    else if (match.result === 'L' && match.xg_diff >= 0.25) tagTone = 'tag-amber';
+    else if (match.result === 'L') tagTone = 'tag-neg';
+    else if (match.xg_diff >= 0.5) tagTone = 'tag-amber';
+    tagEl.className = `micro-tag ${tagTone}`;
+
+    const att = match.attendance ? ` · ${fmtInt(match.attendance)}` : '';
+    document.getElementById('spotlightVenueMeta').textContent = `${match.stadium || ''}${att}`;
+  }
+
+  function renderMomentumChips() {
+    const form = DATA.recent_form;
+    document.getElementById('momentumRecord').textContent =
+      `${form.record} · ${form.points}/${form.max_points} pts`;
+
+    const avgEl = document.getElementById('momentumAvgXgd');
+    avgEl.textContent = `Avg xGD ${fmtSigned(form.avg_xg_diff, 2)}`;
+    avgEl.className = `mono momentum-avg-xgd ${deltaClass(form.avg_xg_diff)}`;
+
+    const maxAbs = Math.max(1.8, ...form.matches.map((m) => Math.abs(m.xg_diff)));
+    const container = document.getElementById('momentumChips');
+    container.innerHTML = form.matches
       .map((m) => {
-        const title = `${m.date} (${m.home_away === 'H' ? 'vs' : '@'} ${m.opponent_name}): ${m.result} ${m.score} · xGD ${fmtSigned(m.xg_diff, 2)}`;
+        const pct = Math.min(50, (Math.abs(m.xg_diff) / maxAbs) * 50);
+        const barStyle =
+          m.xg_diff >= 0
+            ? `left:50%;width:${Math.max(4, pct).toFixed(1)}%;background:${COLORS.pos};`
+            : `left:${(50 - Math.max(4, pct)).toFixed(1)}%;width:${Math.max(4, pct).toFixed(1)}%;background:${COLORS.neg};`;
+        const isSel = m.match_num === spotlightMatchNum;
         return `
-          <div class="form-match-chip" title="${esc(title)}">
+          <button type="button" class="form-chip ${isSel ? 'selected' : ''}" data-match-num="${m.match_num}" title="${esc(m.date)} ${m.venue === 'H' ? 'vs' : '@'} ${esc(m.opponent_name)} · xGD ${fmtSigned(m.xg_diff, 2)}">
             <span class="form-dot res-${m.result}">${m.result}</span>
-            <span class="form-opp">${m.home_away === 'A' ? '@' : ''}${esc(m.opponent)}</span>
+            <span class="form-opp">${m.venue === 'A' ? '@' : ''}${esc(m.opponent_abbr)}</span>
             <span class="form-score">${esc(m.score)}</span>
-          </div>
+            <span class="mini-xgd-track">
+              <span class="mini-xgd-center"></span>
+              <span class="mini-xgd-fill" style="${barStyle}"></span>
+            </span>
+            <span class="form-xgd-num ${deltaClass(m.xg_diff)}">${fmtSigned(m.xg_diff, 1)}</span>
+          </button>
         `;
       })
       .join('');
 
-    // 3 Key Storyline Cards ("What to Watch")
-    document.getElementById('storylinesGrid').innerHTML = story.storylines
+    container.querySelectorAll('.form-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectMatchSpotlight(Number(btn.dataset.matchNum));
+      });
+    });
+  }
+
+  function renderSeasonGauge() {
+    const currYr = DATA.meta.current_season;
+    const prevYr = DATA.meta.previous_season;
+    const curr = DATA.seasons[String(currYr)];
+    const prev = prevYr ? DATA.seasons[String(prevYr)] : null;
+
+    document.getElementById('gaugeSeasonLabel').textContent = `${currYr} Season`;
+    document.getElementById('gaugePpg').textContent = `${curr.ppg.toFixed(2)} PPG`;
+    document.getElementById('gaugeRecord').textContent =
+      `${curr.wins}W · ${curr.draws}D · ${curr.losses}L · ${curr.points} pts`;
+    document.getElementById('gaugeXpts').textContent = `${curr.xpoints.toFixed(1)} xPts`;
+
+    const clampPct = (val) => {
+      const clamped = Math.max(-15, Math.min(15, val));
+      return ((clamped + 15) / 30) * 100;
+    };
+
+    const currDiff = curr.points_minus_xpoints;
+    const currPct = clampPct(currDiff);
+    const dotCurr = document.getElementById('luckDotCurr');
+    dotCurr.style.left = `${currPct.toFixed(1)}%`;
+    document.getElementById('luckLabelCurr').textContent =
+      `'${String(currYr).slice(-2)}: ${fmtSigned(currDiff, 1)}`;
+
+    const dotPrev = document.getElementById('luckDotPrev');
+    const conn = document.getElementById('luckConnector');
+    if (prev) {
+      const prevDiff = prev.points_minus_xpoints;
+      const prevPct = clampPct(prevDiff);
+      dotPrev.classList.remove('hidden');
+      dotPrev.style.left = `${prevPct.toFixed(1)}%`;
+      document.getElementById('luckLabelPrev').textContent =
+        `'${String(prevYr).slice(-2)}: ${fmtSigned(prevDiff, 1)}`;
+
+      conn.classList.remove('hidden');
+      conn.style.left = `${Math.min(currPct, prevPct).toFixed(1)}%`;
+      conn.style.width = `${Math.abs(currPct - prevPct).toFixed(1)}%`;
+    } else {
+      dotPrev.classList.add('hidden');
+      conn.classList.add('hidden');
+    }
+  }
+
+  /* ======================================================
+     TAB 1: SEASON PULSE (OVERVIEW)
+     ====================================================== */
+
+  function renderSeasonToggle() {
+    const group = document.getElementById('seasonToggleGroup');
+    const yrs = [...DATA.meta.available_seasons].reverse();
+    group.innerHTML = yrs
       .map(
-        (sl) => `
-        <article class="storyline-card tone-${esc(sl.tone || 'amber')}">
-          <div class="storyline-meta">
-            <span class="storyline-kicker">${esc(sl.kicker)}</span>
-            <span class="storyline-stat">${esc(sl.stat)}</span>
-          </div>
-          <h4 class="storyline-title">${esc(sl.title)}</h4>
-          <p class="storyline-body">${esc(sl.body)}</p>
-        </article>`
+        (yr) => `
+        <button type="button" class="seg-btn ${String(yr) === activeCumSeason ? 'active' : ''}" data-season="${yr}">${yr}</button>
+      `
       )
       .join('');
 
-    // 4 Clean Metric Cards with 1-line human translations
-    const ptsGap = s26.points_minus_xpoints;
-    const ptsGapText =
-      ptsGap < 0
-        ? `${Math.abs(ptsGap).toFixed(1)} fewer than expected (${s26.xpoints.toFixed(1)} xPts)`
-        : `${ptsGap.toFixed(1)} more than expected (${s26.xpoints.toFixed(1)} xPts)`;
-
-    const gdGap = s26.gd_minus_xgd;
-    const gdText =
-      gdGap < 0
-        ? `Conceded ${Math.abs(gdGap).toFixed(1)} more net goals than chances predicted (${fmtSigned(s26.xg_diff, 1)} xGD)`
-        : `Outperformed chance quality by ${gdGap.toFixed(1)} net goals (${fmtSigned(s26.xg_diff, 1)} xGD)`;
-
-    const luckSwing = Math.abs(s25.points_minus_xpoints - s26.points_minus_xpoints);
-
-    document.getElementById('overviewKpis').innerHTML = `
-      <div class="kpi-card">
-        <div class="kpi-label">
-          2026 Points
-          <button type="button" class="help-tip" data-metric="xpts" aria-label="Explain xPts">?</button>
-        </div>
-        <div class="kpi-value">${s26.points} pts</div>
-        <div class="kpi-translation"><span class="${deltaClass(ptsGap)}">${ptsGapText}</span></div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">
-          2026 Goal Diff
-          <button type="button" class="help-tip" data-metric="xgd" aria-label="Explain xGD">?</button>
-        </div>
-        <div class="kpi-value ${deltaClass(s26.goal_diff)}">${fmtSignedInt(s26.goal_diff)} GD</div>
-        <div class="kpi-translation">${gdText}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">2026 Record</div>
-        <div class="kpi-value">${s26.wins}-${s26.draws}-${s26.losses}</div>
-        <div class="kpi-translation"><span class="mono">${s26.ppg.toFixed(2)}</span> PPG across ${s26.games_played} matches (${s26.goals_for} GF, ${s26.goals_against} GA)</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Year-Over-Year Shift</div>
-        <div class="kpi-value ${deltaClass(yoy.points)}">${fmtSignedInt(yoy.points)} pts</div>
-        <div class="kpi-translation">Only <span class="mono">${fmtSigned(yoy.xpoints, 1)}</span> xPts drop — <span class="amber-text">${luckSwing.toFixed(1)}-pt luck swing</span></div>
-      </div>
-    `;
-
-    // Season summary table
-    const tbody = document.querySelector('#seasonSummaryTable tbody');
-    tbody.innerHTML =
-      [
-        { label: '2026 Regular Season', s: s26, cls: 'row-highlight' },
-        { label: '2025 Regular Season (Debut)', s: s25, cls: '' },
-      ]
-        .map(
-          ({ label, s, cls }) => `
-        <tr class="${cls}">
-          <td>${esc(label)}</td>
-          <td class="num">${s.games_played}</td>
-          <td class="num">${s.wins}-${s.draws}-${s.losses}</td>
-          <td class="num">${s.points}</td>
-          <td class="num">${s.xpoints.toFixed(1)}</td>
-          <td class="num ${deltaClass(s.points_minus_xpoints)}">${fmtSigned(s.points_minus_xpoints, 1)}</td>
-          <td class="num">${s.ppg.toFixed(2)}</td>
-          <td class="num">${s.goals_for}</td>
-          <td class="num">${s.goals_against}</td>
-          <td class="num ${deltaClass(s.goal_diff)}">${fmtSignedInt(s.goal_diff)}</td>
-          <td class="num">${s.xg_for.toFixed(2)}</td>
-          <td class="num">${s.xg_against.toFixed(2)}</td>
-          <td class="num ${deltaClass(s.xg_diff)}">${fmtSigned(s.xg_diff, 2)}</td>
-        </tr>`
-        )
-        .join('') +
-      `
-        <tr class="row-delta">
-          <td>YoY Delta (2026 &minus; 2025)</td>
-          <td class="num muted">0</td>
-          <td class="num muted">—</td>
-          <td class="num ${deltaClass(yoy.points)}">${fmtSignedInt(yoy.points)}</td>
-          <td class="num ${deltaClass(yoy.xpoints)}">${fmtSigned(yoy.xpoints, 1)}</td>
-          <td class="num muted">—</td>
-          <td class="num ${deltaClass(yoy.ppg)}">${fmtSigned(yoy.ppg, 2)}</td>
-          <td class="num ${deltaClass(yoy.goals_for)}">${fmtSignedInt(yoy.goals_for)}</td>
-          <td class="num ${deltaClass(-yoy.goals_against)}">${fmtSignedInt(yoy.goals_against)}</td>
-          <td class="num ${deltaClass(yoy.goal_diff)}">${fmtSignedInt(yoy.goal_diff)}</td>
-          <td class="num ${deltaClass(yoy.xg_for)}">${fmtSigned(yoy.xg_for, 2)}</td>
-          <td class="num ${deltaClass(-yoy.xg_against)}">${fmtSigned(yoy.xg_against, 2)}</td>
-          <td class="num ${deltaClass(yoy.xg_diff)}">${fmtSigned(yoy.xg_diff, 2)}</td>
-        </tr>
-      `;
-
-    renderCumulativeChart();
-    renderExpansionBenchmark();
+    group.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCumSeason = btn.dataset.season;
+        group.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderCumulativeChart();
+      });
+    });
   }
 
   function renderCumulativeChart() {
     const seasonObj = DATA.seasons[activeCumSeason];
+    if (!seasonObj) return;
     const ptsSeries = seasonObj.cumulative;
     const svg = document.getElementById('cumPointsSvg');
     const tooltip = document.getElementById('cumTooltip');
@@ -441,26 +475,25 @@
     svg.innerHTML = '';
 
     document.getElementById('cumLegend').innerHTML = `
-      <span class="legend-item"><span class="swatch-line primary"></span>Actual Cumulative Points (${seasonObj.points})</span>
+      <span class="legend-item"><span class="swatch-line primary"></span>Actual Points (${seasonObj.points})</span>
       <span class="legend-item"><span class="swatch-line secondary"></span>Expected Points (${seasonObj.xpoints.toFixed(1)} xPts)</span>
-      <span class="legend-item muted">Gap: <strong class="mono ${deltaClass(seasonObj.points_minus_xpoints)}">${fmtSigned(seasonObj.points_minus_xpoints, 1)} pts</strong></span>
+      <span class="legend-item muted">Net Luck: <strong class="mono ${deltaClass(seasonObj.points_minus_xpoints)}">${fmtSigned(seasonObj.points_minus_xpoints, 1)} pts</strong></span>
     `;
 
     const W = 920;
-    const H = 330;
-    const pad = { top: 24, right: 76, bottom: 36, left: 46 };
+    const H = 320;
+    const pad = { top: 22, right: 82, bottom: 34, left: 44 };
     const cw = W - pad.left - pad.right;
     const ch = H - pad.top - pad.bottom;
 
     const maxVal = Math.max(
-      70,
+      40,
       Math.ceil(Math.max(...ptsSeries.map((d) => Math.max(d.cum_points, d.cum_xpoints))) / 10) * 10
     );
     const n = ptsSeries.length;
-    const xScale = (md) => pad.left + ((md - 1) / Math.max(1, n - 1)) * cw;
+    const xScale = (md) => pad.left + (n === 1 ? cw / 2 : ((md - 1) / (n - 1)) * cw);
     const yScale = (val) => pad.top + ch - (val / maxVal) * ch;
 
-    // Horizontal gridlines
     const step = maxVal <= 50 ? 10 : 15;
     for (let v = 0; v <= maxVal; v += step) {
       const y = yScale(v);
@@ -477,9 +510,8 @@
       );
     }
 
-    // X-axis matchday ticks
-    [1, 5, 10, 15, 20, 25, 30, n].forEach((md) => {
-      if (md > n) return;
+    const tickSet = new Set([1, 5, 10, 15, 20, 25, 30, n].filter((m) => m <= n));
+    [...tickSet].sort((a, b) => a - b).forEach((md) => {
       const x = xScale(md);
       svg.appendChild(svgEl('line', { x1: x, x2: x, y1: pad.top + ch, y2: pad.top + ch + 4, stroke: COLORS.axis }));
       svg.appendChild(
@@ -496,12 +528,49 @@
 
     svg.appendChild(svgEl('line', { x1: pad.left, x2: W - pad.right, y1: pad.top + ch, y2: pad.top + ch, stroke: COLORS.axis }));
 
-    // Shaded delta polygon
-    const topPts = ptsSeries.map((d) => `${xScale(d.matchday).toFixed(1)},${yScale(d.cum_points).toFixed(1)}`);
-    const botPts = [...ptsSeries].reverse().map((d) => `${xScale(d.matchday).toFixed(1)},${yScale(d.cum_xpoints).toFixed(1)}`);
-    const isOver = seasonObj.points_minus_xpoints >= 0;
-    const fillCol = isOver ? 'rgba(22,101,52,0.10)' : 'rgba(185,28,28,0.09)';
-    svg.appendChild(svgEl('polygon', { points: [...topPts, ...botPts].join(' '), fill: fillCol }));
+    // Per-segment shaded area: soft green when Actual >= Expected, soft red/amber when Actual < Expected
+    const fillPos = 'rgba(21, 128, 61, 0.16)';
+    const fillNeg = 'rgba(185, 28, 28, 0.14)';
+    for (let i = 0; i < n - 1; i++) {
+      const a = ptsSeries[i];
+      const b = ptsSeries[i + 1];
+      const x1 = xScale(a.matchday);
+      const x2 = xScale(b.matchday);
+      const ya1 = yScale(a.cum_points);
+      const ye1 = yScale(a.cum_xpoints);
+      const ya2 = yScale(b.cum_points);
+      const ye2 = yScale(b.cum_xpoints);
+
+      const d1 = a.cum_points - a.cum_xpoints;
+      const d2 = b.cum_points - b.cum_xpoints;
+
+      if ((d1 >= 0 && d2 >= 0) || (d1 <= 0 && d2 <= 0)) {
+        const fill = (d1 + d2) >= 0 ? fillPos : fillNeg;
+        svg.appendChild(
+          svgEl('polygon', {
+            points: `${x1.toFixed(1)},${ya1.toFixed(1)} ${x2.toFixed(1)},${ya2.toFixed(1)} ${x2.toFixed(1)},${ye2.toFixed(1)} ${x1.toFixed(1)},${ye1.toFixed(1)}`,
+            fill,
+          })
+        );
+      } else {
+        // Lines cross between i and i+1: split into two triangles at intersection
+        const t = d1 / (d1 - d2);
+        const xi = x1 + t * (x2 - x1);
+        const yi = ya1 + t * (ya2 - ya1);
+        svg.appendChild(
+          svgEl('polygon', {
+            points: `${x1.toFixed(1)},${ya1.toFixed(1)} ${xi.toFixed(1)},${yi.toFixed(1)} ${x1.toFixed(1)},${ye1.toFixed(1)}`,
+            fill: d1 >= 0 ? fillPos : fillNeg,
+          })
+        );
+        svg.appendChild(
+          svgEl('polygon', {
+            points: `${xi.toFixed(1)},${yi.toFixed(1)} ${x2.toFixed(1)},${ya2.toFixed(1)} ${x2.toFixed(1)},${ye2.toFixed(1)}`,
+            fill: d2 >= 0 ? fillPos : fillNeg,
+          })
+        );
+      }
+    }
 
     // xPoints dashed line
     const xptsPath = ptsSeries
@@ -530,78 +599,31 @@
       })
     );
 
-    // Direct On-Chart Story Callout Annotation pointing to the gap
-    const last = ptsSeries[ptsSeries.length - 1];
-    const annIdx = Math.max(0, ptsSeries.length - 4);
-    const annPt = ptsSeries[annIdx];
-    const ax = xScale(annPt.matchday);
-    const ayActual = yScale(annPt.cum_points);
-    const ayExp = yScale(annPt.cum_xpoints);
-    const midY = (ayActual + ayExp) / 2;
-
-    const annColor = isOver ? COLORS.pos : COLORS.neg;
-    const annBg = isOver ? '#ECFDF5' : '#FEF2F2';
-    const annBorder = isOver ? '#BBF7D0' : '#FECACA';
-    const annLabel = isOver
-      ? `${fmtSigned(seasonObj.points_minus_xpoints, 1)} pts above expected`
-      : `${fmtSigned(seasonObj.points_minus_xpoints, 1)} pts left on the table`;
-
-    // Vertical gap bracket at annotation point
-    svg.appendChild(
-      svgEl('line', {
-        x1: ax, x2: ax, y1: Math.min(ayActual, ayExp) + 2, y2: Math.max(ayActual, ayExp) - 2,
-        stroke: annColor, 'stroke-width': 1.8, 'stroke-dasharray': '2,2',
-      })
-    );
-    // Leader line to callout box on the left
-    const boxW = 198;
-    const boxH = 28;
-    const boxX = Math.max(pad.left + 12, ax - boxW - 28);
-    const boxY = Math.max(pad.top + 6, Math.min(pad.top + ch - boxH - 12, midY - boxH / 2));
-
-    svg.appendChild(
-      svgEl('line', {
-        x1: boxX + boxW, x2: ax - 3, y1: boxY + boxH / 2, y2: midY,
-        stroke: annColor, 'stroke-width': 1.2,
-      })
-    );
-    svg.appendChild(
-      svgEl('rect', {
-        x: boxX, y: boxY, width: boxW, height: boxH, rx: 5,
-        fill: annBg, stroke: annBorder, 'stroke-width': 1.2,
-      })
-    );
-    svg.appendChild(
-      svgEl('text', {
-        x: boxX + boxW / 2,
-        y: boxY + 18,
-        'text-anchor': 'middle',
-        fill: annColor,
-        'font-size': 11.5,
-        'font-weight': 700,
-      }, annLabel)
-    );
-
-    // End labels
+    // End-of-line direct value labels
+    const last = ptsSeries[n - 1];
     const lastX = xScale(last.matchday) + 8;
-    const yActual = yScale(last.cum_points);
-    const yExp = yScale(last.cum_xpoints);
-    let yActualLbl = yActual + 4;
-    let yExpLbl = yExp + 4;
-    if (Math.abs(yActualLbl - yExpLbl) < 14) {
+    let yActualLbl = yScale(last.cum_points) + 4;
+    let yExpLbl = yScale(last.cum_xpoints) + 4;
+    if (Math.abs(yActualLbl - yExpLbl) < 15) {
       if (yActualLbl <= yExpLbl) {
-        yActualLbl -= 6;
-        yExpLbl += 6;
+        yActualLbl -= 7;
+        yExpLbl += 7;
       } else {
-        yActualLbl += 6;
-        yExpLbl -= 6;
+        yActualLbl += 7;
+        yExpLbl -= 7;
       }
     }
     svg.appendChild(
-      svgEl('text', { x: lastX, y: yActualLbl, fill: COLORS.azul, 'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 11.5, 'font-weight': 700 }, `${last.cum_points} Pts`)
+      svgEl('text', {
+        x: lastX, y: yActualLbl, fill: COLORS.azul,
+        'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 11.5, 'font-weight': 800,
+      }, `${last.cum_points} pts`)
     );
     svg.appendChild(
-      svgEl('text', { x: lastX, y: yExpLbl, fill: COLORS.slate, 'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 11 }, `${last.cum_xpoints.toFixed(1)} xPts`)
+      svgEl('text', {
+        x: lastX, y: yExpLbl, fill: COLORS.slate,
+        'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 11, 'font-weight': 600,
+      }, `${last.cum_xpoints.toFixed(1)} xPts`)
     );
 
     // Interactive hover markers
@@ -636,8 +658,8 @@
       const diff = d.cum_points - d.cum_xpoints;
       tooltip.innerHTML = `
         <div class="tt-title">M${d.matchday} &middot; ${d.date} (${d.venue} vs ${esc(d.opponent)})</div>
-        <div class="tt-mono">Result: ${d.result} ${d.score} &middot; Match xGD: ${fmtSigned(d.xg_diff, 2)}</div>
-        <div class="tt-mono">Cum Pts: ${d.cum_points} &middot; Cum xPts: ${d.cum_xpoints.toFixed(1)} (${fmtSigned(diff, 1)})</div>
+        <div class="tt-mono">Result: ${d.result} ${d.score} &middot; xGD: ${fmtSigned(d.xg_diff, 2)}</div>
+        <div class="tt-mono">Pts: ${d.cum_points} &middot; xPts: ${d.cum_xpoints.toFixed(1)} (${fmtSigned(diff, 1)})</div>
       `;
       positionTooltip(tooltip, wrap, e.clientX, e.clientY);
     });
@@ -653,8 +675,8 @@
   function renderExpansionBenchmark() {
     const eb = DATA.expansion_benchmark;
     const clubs = [...eb.clubs].sort((a, b) => b.points - a.points);
-
-    document.getElementById('expansionCallout').textContent = DATA.story.expansion_callout;
+    const currYr = DATA.meta.current_season;
+    document.getElementById('expansionTitle').textContent = `Expansion-Era Benchmark (2017–${currYr})`;
 
     const tbody = document.querySelector('#expansionTable tbody');
     tbody.innerHTML = clubs
@@ -675,15 +697,16 @@
     const svg = document.getElementById('expansionSvg');
     svg.innerHTML = '';
     const W = 460;
-    const H = 270;
-    const pad = { top: 22, right: 44, bottom: 30, left: 92 };
+    const H = 265;
+    const pad = { top: 22, right: 44, bottom: 28, left: 90 };
     const cw = W - pad.left - pad.right;
     const ch = H - pad.top - pad.bottom;
-    const maxPts = 70;
+    const maxPts = Math.max(70, Math.ceil(Math.max(...clubs.map((c) => c.points)) / 10) * 10);
     const xScale = (v) => pad.left + (v / maxPts) * cw;
     const rowH = ch / clubs.length;
 
     [0, 20, 40, 60].forEach((v) => {
+      if (v > maxPts) return;
       const x = xScale(v);
       svg.appendChild(svgEl('line', { x1: x, x2: x, y1: pad.top, y2: pad.top + ch, stroke: COLORS.grid }));
       svg.appendChild(
@@ -723,14 +746,7 @@
       );
 
       svg.appendChild(
-        svgEl('rect', {
-          x: pad.left,
-          y: cy - 7,
-          width: barW,
-          height: 14,
-          rx: 3,
-          fill,
-        })
+        svgEl('rect', { x: pad.left, y: cy - 7, width: barW, height: 14, rx: 3, fill })
       );
 
       svg.appendChild(
@@ -746,61 +762,123 @@
     });
   }
 
-  /* ---------- Tab 2: Match-by-Match Story ---------- */
+  function renderSeasonLedger() {
+    const yrs = [...DATA.meta.available_seasons].reverse();
+    const currYr = DATA.meta.current_season;
+    const prevYr = DATA.meta.previous_season;
+    const tbody = document.querySelector('#seasonSummaryTable tbody');
 
-  function renderMatchHighlights() {
-    document.getElementById('matchesNarrative').textContent = DATA.story.section_narratives.matches;
-    const hl = DATA.story.match_highlights;
+    let html = yrs
+      .map((yr) => {
+        const s = DATA.seasons[String(yr)];
+        const label = yr === 2025 ? `${yr} Regular Season (Debut)` : `${yr} Regular Season`;
+        const cls = yr === currYr ? 'row-highlight' : '';
+        return `
+          <tr class="${cls}">
+            <td>${esc(label)}</td>
+            <td class="num">${s.games_played}</td>
+            <td class="num">${s.wins}-${s.draws}-${s.losses}</td>
+            <td class="num">${s.points}</td>
+            <td class="num">${s.xpoints.toFixed(1)}</td>
+            <td class="num ${deltaClass(s.points_minus_xpoints)}">${fmtSigned(s.points_minus_xpoints, 1)}</td>
+            <td class="num">${s.ppg.toFixed(2)}</td>
+            <td class="num">${s.goals_for}</td>
+            <td class="num">${s.goals_against}</td>
+            <td class="num ${deltaClass(s.goal_diff)}">${fmtSignedInt(s.goal_diff)}</td>
+            <td class="num">${s.xg_for.toFixed(2)}</td>
+            <td class="num">${s.xg_against.toFixed(2)}</td>
+            <td class="num ${deltaClass(s.xg_diff)}">${fmtSigned(s.xg_diff, 2)}</td>
+          </tr>
+        `;
+      })
+      .join('');
 
-    const cards = [
-      {
-        cls: 'best-win',
-        tag: 'Best Win of 2026',
-        m: hl.best_win,
-        note: (m) => `Out-created ${m.opponent_name} by ${fmtSigned(m.xg_diff, 2)} xGD (${m.sdfc_xg.toFixed(2)} – ${m.opp_xg.toFixed(2)} xG) on ${m.date}.`,
-      },
-      {
-        cls: 'toughest-loss',
-        tag: 'Toughest Loss',
-        m: hl.toughest_loss,
-        note: (m) => `Fell ${m.score} on ${m.date} (${m.venue === 'H' ? 'at Snapdragon' : 'on the road'}) with ${m.sdfc_xg.toFixed(2)} xG for vs. ${m.opp_xg.toFixed(2)} xG against.`,
-      },
-      {
-        cls: 'xg-robbery',
-        tag: 'Biggest xG Robbery',
-        m: hl.biggest_xg_robbery,
-        note: (m) => `Dominated chances by ${fmtSigned(m.xg_diff, 2)} xGD (${m.sdfc_xg.toFixed(2)} – ${m.opp_xg.toFixed(2)} xG) yet walked away with a ${m.result === 'D' ? 'draw' : 'loss'} (${m.score}).`,
-      },
-    ];
+    if (prevYr && DATA.seasons[String(prevYr)]) {
+      const c = DATA.seasons[String(currYr)];
+      const p = DATA.seasons[String(prevYr)];
+      const dPts = c.points - p.points;
+      const dXpts = c.xpoints - p.xpoints;
+      const dPpg = c.ppg - p.ppg;
+      const dGf = c.goals_for - p.goals_for;
+      const dGa = c.goals_against - p.goals_against;
+      const dGd = c.goal_diff - p.goal_diff;
+      const dXgf = c.xg_for - p.xg_for;
+      const dXga = c.xg_against - p.xg_against;
+      const dXgd = c.xg_diff - p.xg_diff;
+      html += `
+        <tr class="row-delta">
+          <td>YoY Delta (${currYr} &minus; ${prevYr})</td>
+          <td class="num muted">${fmtSignedInt(c.games_played - p.games_played)}</td>
+          <td class="num muted">—</td>
+          <td class="num ${deltaClass(dPts)}">${fmtSignedInt(dPts)}</td>
+          <td class="num ${deltaClass(dXpts)}">${fmtSigned(dXpts, 1)}</td>
+          <td class="num muted">—</td>
+          <td class="num ${deltaClass(dPpg)}">${fmtSigned(dPpg, 2)}</td>
+          <td class="num ${deltaClass(dGf)}">${fmtSignedInt(dGf)}</td>
+          <td class="num ${deltaClass(-dGa)}">${fmtSignedInt(dGa)}</td>
+          <td class="num ${deltaClass(dGd)}">${fmtSignedInt(dGd)}</td>
+          <td class="num ${deltaClass(dXgf)}">${fmtSigned(dXgf, 2)}</td>
+          <td class="num ${deltaClass(-dXga)}">${fmtSigned(dXga, 2)}</td>
+          <td class="num ${deltaClass(dXgd)}">${fmtSigned(dXgd, 2)}</td>
+        </tr>
+      `;
+    }
 
-    document.getElementById('matchHighlightsGrid').innerHTML = cards
-      .filter((c) => c.m)
+    tbody.innerHTML = html;
+  }
+
+  /* ======================================================
+     TAB 2: MATCHES & xG
+     ====================================================== */
+
+  function renderSeasonExtremes() {
+    const ext = DATA.season_extremes || {};
+    const items = [
+      { cls: 'best-win', label: 'Best Win', m: ext.best_win },
+      { cls: 'worst-loss', label: 'Worst Loss', m: ext.worst_loss },
+      { cls: 'xg-robbery', label: 'Biggest xG Robbery', m: ext.biggest_xg_robbery },
+    ].filter((i) => i.m);
+
+    const container = document.getElementById('extremesStrip');
+    container.innerHTML = items
       .map(
-        ({ cls, tag, m, note }) => `
-        <article class="highlight-card ${cls}">
-          <span class="highlight-tag">${esc(tag)}</span>
-          <div class="highlight-matchup">${m.venue === 'H' ? 'vs.' : '@'} ${esc(m.opponent_name)}</div>
-          <div class="highlight-scoreline">
-            <span class="res-mark res-${m.result}">${m.result}</span>
-            <span class="mono" style="margin-left:6px">${esc(m.score)}</span>
-            <span class="muted" style="font-weight:500;margin-left:6px">M${m.match_num} &middot; ${m.date}</span>
+        ({ cls, label, m }) => `
+        <button type="button" class="extreme-chip ${cls}" data-match-num="${m.match_num}">
+          <div class="extreme-top">
+            <span class="extreme-label">${esc(label)}</span>
+            <span class="extreme-xgd ${deltaClass(m.xg_diff)}">xGD ${fmtSigned(m.xg_diff, 2)}</span>
           </div>
-          <p class="highlight-note">${esc(note(m))}</p>
-        </article>`
+          <div class="extreme-main">
+            <span class="extreme-matchup">${m.venue === 'H' ? 'vs' : '@'} ${esc(m.opponent_abbr)} &middot; <span class="muted">${m.date}</span></span>
+            <span class="extreme-score"><span class="res-mark res-${m.result}">${m.result}</span> ${esc(m.score)}</span>
+          </div>
+        </button>`
       )
       .join('');
+
+    container.querySelectorAll('.extreme-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectMatchSpotlight(Number(btn.dataset.matchNum));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
   }
 
   function renderMatchXgdChart() {
-    const matches = DATA.match_log_2026;
+    const matches = DATA.match_log;
     const svg = document.getElementById('matchXgdSvg');
     const tooltip = document.getElementById('matchTooltip');
     const wrap = svg.parentElement;
     svg.innerHTML = '';
 
+    document.getElementById('matchChartTitle').textContent =
+      `${DATA.meta.current_season} Match-by-Match xG Differential`;
+
+    if (!matches.length) return;
+
     const W = 920;
-    const H = 260;
-    const pad = { top: 18, right: 20, bottom: 32, left: 46 };
+    const H = 250;
+    const pad = { top: 18, right: 20, bottom: 30, left: 44 };
     const cw = W - pad.left - pad.right;
     const ch = H - pad.top - pad.bottom;
 
@@ -810,7 +888,7 @@
     );
     const n = matches.length;
     const slotW = cw / n;
-    const barW = Math.max(6, slotW * 0.62);
+    const barW = Math.min(28, Math.max(6, slotW * 0.64));
     const xCenter = (i) => pad.left + i * slotW + slotW / 2;
     const yScale = (v) => pad.top + ((maxAbs - v) / (2 * maxAbs)) * ch;
     const yZero = yScale(0);
@@ -819,22 +897,15 @@
       const y = yScale(v);
       svg.appendChild(
         svgEl('line', {
-          x1: pad.left,
-          x2: W - pad.right,
-          y1: y,
-          y2: y,
+          x1: pad.left, x2: W - pad.right, y1: y, y2: y,
           stroke: v === 0 ? COLORS.axis : COLORS.grid,
           'stroke-width': v === 0 ? 1.2 : 1,
         })
       );
       svg.appendChild(
         svgEl('text', {
-          x: pad.left - 8,
-          y: y + 4,
-          'text-anchor': 'end',
-          fill: COLORS.slate,
-          'font-family': 'ui-monospace, Menlo, monospace',
-          'font-size': 10.5,
+          x: pad.left - 8, y: y + 4, 'text-anchor': 'end', fill: COLORS.slate,
+          'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 10.5,
         }, v === 0 ? '0.0' : fmtSigned(v, 1))
       );
     }
@@ -843,36 +914,42 @@
       const cx = xCenter(i);
       const yVal = yScale(m.xg_diff);
       const yTop = Math.min(yZero, yVal);
-      const h = Math.max(1.5, Math.abs(yVal - yZero));
+      const h = Math.max(2, Math.abs(yVal - yZero));
+      const isSelected = m.match_num === spotlightMatchNum;
+
       const rect = svgEl('rect', {
         x: cx - barW / 2,
         y: yTop,
         width: barW,
         height: h,
-        fill: m.xg_diff >= 0 ? 'rgba(22,101,52,0.72)' : 'rgba(185,28,28,0.72)',
+        fill: m.xg_diff >= 0
+          ? (isSelected ? COLORS.pos : 'rgba(21,128,61,0.68)')
+          : (isSelected ? COLORS.neg : 'rgba(185,28,28,0.68)'),
+        stroke: isSelected ? COLORS.ink : 'none',
+        'stroke-width': isSelected ? 1.8 : 0,
         rx: 2,
         cursor: 'pointer',
       });
+
       rect.addEventListener('mousemove', (e) => {
         tooltip.innerHTML = `
           <div class="tt-title">M${m.match_num} &middot; ${m.date} (${m.venue} vs ${esc(m.opponent_name)})</div>
           <div class="tt-mono">Score: ${m.result} ${m.score} &middot; xG: ${m.sdfc_xg.toFixed(2)} – ${m.opp_xg.toFixed(2)}</div>
-          <div class="tt-mono">xGD: ${fmtSigned(m.xg_diff, 2)} &middot; 5-Match Rolling: ${fmtSigned(m.rolling_5_xgd, 2)}</div>
+          <div class="tt-mono">xGD: ${fmtSigned(m.xg_diff, 2)} &middot; 5G Rolling: ${fmtSigned(m.rolling_5_xgd, 2)}</div>
         `;
         positionTooltip(tooltip, wrap, e.clientX, e.clientY);
       });
       rect.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+      rect.addEventListener('click', () => {
+        selectMatchSpotlight(m.match_num);
+      });
       svg.appendChild(rect);
 
       if (m.match_num === 1 || m.match_num % 5 === 0 || m.match_num === n) {
         svg.appendChild(
           svgEl('text', {
-            x: cx,
-            y: pad.top + ch + 18,
-            'text-anchor': 'middle',
-            fill: COLORS.slate,
-            'font-family': 'ui-monospace, Menlo, monospace',
-            'font-size': 10.5,
+            x: cx, y: pad.top + ch + 18, 'text-anchor': 'middle', fill: COLORS.slate,
+            'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 10.5,
           }, `M${m.match_num}`)
         );
       }
@@ -897,7 +974,7 @@
     const resF = document.getElementById('matchResultFilter').value;
     const q = document.getElementById('matchSearchInput').value.trim().toLowerCase();
 
-    const rows = DATA.match_log_2026.filter((m) => {
+    const rows = DATA.match_log.filter((m) => {
       if (venueF !== 'ALL' && m.venue !== venueF) return false;
       if (resF !== 'ALL' && m.result !== resF) return false;
       if (q && !m.opponent_name.toLowerCase().includes(q) && !m.opponent_abbr.toLowerCase().includes(q)) {
@@ -912,9 +989,11 @@
 
   function renderMatchLogTable() {
     const rows = getFilteredMatches();
-    document.getElementById('matchCountNote').textContent = `Showing ${rows.length} of ${DATA.match_log_2026.length} regular-season matches`;
+    document.getElementById('matchLogTitle').textContent = `${DATA.meta.current_season} Match Log`;
+    document.getElementById('matchCountNote').textContent =
+      `Showing ${rows.length} of ${DATA.match_log.length} matches · Click any row to spotlight`;
 
-    const maxXgd = Math.max(2.5, ...DATA.match_log_2026.map((m) => Math.abs(m.xg_diff)));
+    const maxXgd = Math.max(2.5, ...DATA.match_log.map((m) => Math.abs(m.xg_diff)));
     const tbody = document.querySelector('#matchLogTable tbody');
     tbody.innerHTML = rows
       .map((m) => {
@@ -923,8 +1002,9 @@
           m.xg_diff >= 0
             ? `left:50%;width:${pct.toFixed(1)}%;background:${COLORS.pos};`
             : `left:${(50 - pct).toFixed(1)}%;width:${pct.toFixed(1)}%;background:${COLORS.neg};`;
+        const isSel = m.match_num === spotlightMatchNum;
         return `
-          <tr>
+          <tr class="${isSel ? 'row-highlight' : ''}" data-match-num="${m.match_num}">
             <td class="num muted">${m.match_num}</td>
             <td class="mono">${m.date}</td>
             <td class="mono">${m.venue}</td>
@@ -943,58 +1023,64 @@
             <td class="num">${m.travel_miles > 0 ? fmtInt(m.travel_miles) : '0'}</td>
             <td class="num ${m.short_rest ? 'neg-text' : ''}">${m.days_rest ?? '—'}</td>
             <td>${esc(m.surface)}</td>
-            <td class="num ${m.high_altitude ? 'neg-text' : ''}">${fmtInt(m.elevation_m)}</td>
+            <td class="num ${m.high_altitude ? 'neg-text' : ''}">${fmtInt(m.elevation_m)}m</td>
           </tr>
         `;
       })
       .join('');
+
+    tbody.querySelectorAll('tr[data-match-num]').forEach((tr) => {
+      tr.addEventListener('click', () => {
+        selectMatchSpotlight(Number(tr.dataset.matchNum));
+      });
+    });
   }
 
-  /* ---------- Tab 3: Miles, Turf & Altitude ---------- */
+  /* ======================================================
+     TAB 3: TRAVEL & CONDITIONS
+     ====================================================== */
 
   function renderTravelTab() {
-    document.getElementById('travelNarrative').textContent = DATA.story.section_narratives.travel;
-    const tr = DATA.travel_2026;
+    const tr = DATA.travel;
     const sum = tr.summary;
     const byName = Object.fromEntries(tr.splits.map((s) => [s.split, s]));
 
-    document.getElementById('travelKpis').innerHTML = `
-      <div class="kpi-card">
-        <div class="kpi-label">2026 Miles Logged</div>
-        <div class="kpi-value">${fmtInt(sum.total_travel_miles)} mi</div>
-        <div class="kpi-translation">More than <span class="mono">${(sum.total_travel_miles / 24901).toFixed(1)}×</span> around the Earth across 17 road trips</div>
+    document.getElementById('travelStatStrip').innerHTML = `
+      <div class="stat-tile">
+        <div class="stat-label">Total Miles</div>
+        <div class="stat-value">${fmtInt(sum.total_travel_miles)} mi</div>
+        <div class="stat-sub">${(sum.total_travel_miles / 24901).toFixed(1)}× Earth circumference</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Avg Away Flight</div>
-        <div class="kpi-value">${fmtInt(sum.avg_away_distance_miles)} mi</div>
-        <div class="kpi-translation"><span class="mono">${sum.total_tz_hops}</span> total timezone hops &middot; <span class="mono">${sum.avg_stress_index}/100</span> avg stress</div>
+      <div class="stat-tile">
+        <div class="stat-label">Road Trips</div>
+        <div class="stat-value">${sum.away_matches}</div>
+        <div class="stat-sub">Avg stress ${sum.avg_stress_index}/100</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Artificial Turf Record</div>
-        <div class="kpi-value neg-text">${byName['Artificial Turf']?.ppg.toFixed(2) ?? '0.00'} PPG</div>
-        <div class="kpi-translation"><span class="mono">${byName['Artificial Turf']?.w}-${byName['Artificial Turf']?.d}-${byName['Artificial Turf']?.l}</span> across ${sum.turf_matches} turf matches vs. ${byName['Natural Grass']?.ppg.toFixed(2)} on grass</div>
+      <div class="stat-tile">
+        <div class="stat-label">TZ Hops</div>
+        <div class="stat-value">${sum.total_tz_hops}</div>
+        <div class="stat-sub">${sum.turf_matches} turf · ${sum.high_altitude_matches} altitude</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">High Altitude (&gt;1,000m)</div>
-        <div class="kpi-value neg-text">${byName['High Altitude (>1,000m)']?.ppg.toFixed(2) ?? '0.00'} PPG</div>
-        <div class="kpi-translation"><span class="mono">${byName['High Altitude (>1,000m)']?.w}-${byName['High Altitude (>1,000m)']?.d}-${byName['High Altitude (>1,000m)']?.l}</span> at Denver &amp; Salt Lake (${sum.high_altitude_matches} matches)</div>
+      <div class="stat-tile">
+        <div class="stat-label">Avg Trip</div>
+        <div class="stat-value">${fmtInt(sum.avg_away_distance_miles)} mi</div>
+        <div class="stat-sub">One-way from San Diego</div>
       </div>
     `;
 
-    // 4 Visual Comparison Cards
     const pairs = [
       { title: 'Home vs. Away', a: byName['Home (Snapdragon)'], b: byName['Away'] },
-      { title: 'Natural Grass vs. Artificial Turf', a: byName['Natural Grass'], b: byName['Artificial Turf'] },
-      { title: 'Sea Level vs. High Altitude (>1,000m)', a: byName['Sea Level / Normal (<=1,000m)'], b: byName['High Altitude (>1,000m)'] },
-      { title: 'Normal Rest (>4d) vs. Short Rest (<=4d)', a: byName['Normal Rest (>4 days)'], b: byName['Short Rest (<=4 days)'] },
+      { title: 'Grass vs. Turf', a: byName['Natural Grass'], b: byName['Artificial Turf'] },
+      { title: 'Sea Level vs. Altitude (>1,000m)', a: byName['Sea Level / Normal (<=1,000m)'], b: byName['High Altitude (>1,000m)'] },
+      { title: 'Normal vs. Short Rest (<=4d)', a: byName['Normal Rest (>4 days)'], b: byName['Short Rest (<=4 days)'] },
     ];
 
     document.getElementById('travelSplitCards').innerHTML = pairs
       .filter((p) => p.a && p.b)
       .map(({ title, a, b }) => {
-        const renderRow = (s, isLow) => {
+        const renderRow = (s, isLower) => {
           const pct = Math.min(100, (s.ppg / 2.2) * 100);
-          const barCls = s.ppg < 0.6 ? 'warn' : isLow ? 'muted-bar' : '';
+          const barCls = s.ppg < 0.6 ? 'warn' : isLower ? 'muted-bar' : '';
           return `
             <div class="split-row">
               <div class="split-row-top">
@@ -1017,37 +1103,14 @@
       })
       .join('');
 
-    // Full splits table
-    const splitsTbody = document.querySelector('#splitsTable tbody');
-    splitsTbody.innerHTML = tr.splits
-      .map((s) => {
-        const ppgPct = Math.min(100, (s.ppg / 3.0) * 100);
-        return `
-          <tr>
-            <td class="muted">${esc(s.category)}</td>
-            <td><strong>${esc(s.split)}</strong></td>
-            <td class="num">${s.gp}</td>
-            <td class="num">${s.w}-${s.d}-${s.l}</td>
-            <td class="num">${s.points}</td>
-            <td class="num"><strong>${s.ppg.toFixed(2)}</strong></td>
-            <td>
-              <div class="ppg-bar-track"><div class="ppg-bar-fill" style="width:${ppgPct.toFixed(1)}%"></div></div>
-            </td>
-            <td class="num">${s.xg_for.toFixed(2)}</td>
-            <td class="num">${s.xg_against.toFixed(2)}</td>
-            <td class="num ${deltaClass(s.xg_diff)}">${fmtSigned(s.xg_diff, 2)}</td>
-            <td class="num ${deltaClass(s.xgd_per_game)}">${fmtSigned(s.xgd_per_game, 2)}</td>
-          </tr>
-        `;
-      })
-      .join('');
-
+    document.getElementById('roadTripsTitle').textContent =
+      `${DATA.meta.current_season} Road-Trip Ledger (${sum.away_matches} Away)`;
     renderRoadTripsTable();
   }
 
   function renderRoadTripsTable() {
     const st = sortState.roadTrips;
-    const rows = sortRows(DATA.travel_2026.road_trips, st.key, st.dir);
+    const rows = sortRows(DATA.travel.road_trips, st.key, st.dir);
     const tbody = document.querySelector('#roadTripsTable tbody');
     tbody.innerHTML = rows
       .map(
@@ -1063,7 +1126,7 @@
           <td class="num">${fmtInt(t.distance_from_sd_miles)}</td>
           <td class="num">${fmtInt(t.travel_from_prev_miles)}</td>
           <td class="num">${t.tz_hops}</td>
-          <td class="num ${t.high_altitude ? 'neg-text' : ''}">${fmtInt(t.elevation_m)}</td>
+          <td class="num ${t.high_altitude ? 'neg-text' : ''}">${fmtInt(t.elevation_m)}m</td>
           <td>${esc(t.surface)}</td>
           <td class="num ${t.short_rest ? 'neg-text' : ''}">${t.days_rest ?? '—'}</td>
           <td class="num"><strong>${t.stress_index}</strong></td>
@@ -1072,48 +1135,52 @@
       .join('');
   }
 
-  /* ---------- Tab 4: Payroll & Value (g+) ---------- */
+  /* ======================================================
+     TAB 4: PAYROLL & VALUE (g+)
+     ====================================================== */
 
   function renderPayrollTab() {
-    document.getElementById('payrollNarrative').textContent = DATA.story.section_narratives.payroll;
-    const pr = DATA.payroll_gplus_2026;
+    const pr = DATA.payroll_gplus;
     const sum = pr.summary;
+    const currYr = DATA.meta.current_season;
 
-    document.getElementById('payrollKpis').innerHTML = `
-      <div class="kpi-card">
-        <div class="kpi-label">2026 Total Payroll</div>
-        <div class="kpi-value">${fmtUsdCompact(sum.total_guaranteed_comp_usd)}</div>
-        <div class="kpi-translation">Across ${sum.players_with_salary} MLSPA-listed players (median ${fmtUsdCompact(sum.median_guaranteed_comp_usd)})</div>
+    const fallbackNote = sum.salary_fallback ? ` (${sum.salary_season} salaries)` : '';
+    document.getElementById('payrollStatStrip').innerHTML = `
+      <div class="stat-tile">
+        <div class="stat-label">Total Payroll</div>
+        <div class="stat-value">${fmtUsdCompact(sum.total_guaranteed_comp_usd)}</div>
+        <div class="stat-sub">${sum.players_with_salary} players · Med ${fmtUsdCompact(sum.median_guaranteed_comp_usd)}${fallbackNote}</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Top Earner</div>
-        <div class="kpi-value">${fmtUsdCompact(sum.top_earner?.guaranteed_comp_usd)}</div>
-        <div class="kpi-translation">${esc(sum.top_earner?.name ?? '—')} leads club guaranteed compensation</div>
+      <div class="stat-tile">
+        <div class="stat-label">Top Earner</div>
+        <div class="stat-value">${fmtUsdCompact(sum.top_earner?.guaranteed_comp_usd)}</div>
+        <div class="stat-sub">${esc(sum.top_earner?.name ?? '—')}</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">
-          Top On-Pitch Star
-          <button type="button" class="help-tip" data-metric="gplus" aria-label="Explain g+">?</button>
+      <div class="stat-tile">
+        <div class="stat-label">
+          Top g+
+          <button type="button" class="help-tip inline" data-metric="gplus" aria-label="Explain g+">?</button>
         </div>
-        <div class="kpi-value ${deltaClass(sum.top_gplus_player?.gplus_above_avg)}">${fmtSigned(sum.top_gplus_player?.gplus_above_avg, 2)} g+</div>
-        <div class="kpi-translation">${esc(sum.top_gplus_player?.name ?? '—')} in <span class="mono">${fmtInt(sum.top_gplus_player?.minutes_played)}</span> minutes</div>
+        <div class="stat-value ${deltaClass(sum.top_gplus_player?.gplus_above_avg)}">${fmtSigned(sum.top_gplus_player?.gplus_above_avg, 2)}</div>
+        <div class="stat-sub">${esc(sum.top_gplus_player?.name ?? '—')} (${fmtInt(sum.top_gplus_player?.minutes_played)} min)</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Best Bargain Gem</div>
-        <div class="kpi-value pos-text">${fmtSigned(sum.best_value_player?.gplus_per_100k, 2)} / $100k</div>
-        <div class="kpi-translation">${esc(sum.best_value_player?.name ?? '—')} (${fmtSigned(sum.best_value_player?.gplus_above_avg, 2)} g+ on ${fmtUsdCompact(sum.best_value_player?.guaranteed_comp_usd)})</div>
+      <div class="stat-tile">
+        <div class="stat-label">Best Value / $100k</div>
+        <div class="stat-value pos-text">${fmtSigned(sum.best_value_player?.gplus_per_100k, 2)}</div>
+        <div class="stat-sub">${esc(sum.best_value_player?.name ?? '—')} (${fmtUsdCompact(sum.best_value_player?.guaranteed_comp_usd)})</div>
       </div>
     `;
 
+    document.getElementById('payrollTableTitle').textContent = `${currYr} Squad Payroll & g+ Efficiency`;
     document.getElementById('payrollNote').textContent =
-      `MLSPA release ${sum.mlspa_release} (${sum.players_with_salary} salaries) joined with ASA 2026 goals-added (${sum.players_with_gplus} players; ${sum.matched_players} matched)`;
+      `MLSPA ${sum.mlspa_release}${fallbackNote} (${sum.players_with_salary} salaries) × ASA ${currYr} g+ (${sum.matched_players} matched)`;
 
     renderPayrollScatter();
     renderPayrollTable();
   }
 
   function renderPayrollScatter() {
-    const pr = DATA.payroll_gplus_2026;
+    const pr = DATA.payroll_gplus;
     const pts = pr.players.filter(
       (p) => p.guaranteed_comp_usd && p.guaranteed_comp_usd > 0 && p.gplus_above_avg !== null
     );
@@ -1122,9 +1189,16 @@
     const wrap = svg.parentElement;
     svg.innerHTML = '';
 
+    if (!pts.length) {
+      svg.appendChild(
+        svgEl('text', { x: 460, y: 180, 'text-anchor': 'middle', fill: COLORS.slate, 'font-size': 13 }, 'No matched salary + g+ data yet for this season.')
+      );
+      return;
+    }
+
     const W = 920;
-    const H = 370;
-    const pad = { top: 24, right: 28, bottom: 44, left: 56 };
+    const H = 365;
+    const pad = { top: 24, right: 28, bottom: 42, left: 54 };
     const cw = W - pad.left - pad.right;
     const ch = H - pad.top - pad.bottom;
 
@@ -1133,23 +1207,22 @@
     const logMin = Math.log10(minSal);
     const logMax = Math.log10(maxSal);
 
-    const maxG = Math.max(2.7, Math.ceil((Math.max(...pts.map((p) => p.gplus_above_avg)) + 0.35) * 2) / 2);
+    const maxG = Math.max(2.5, Math.ceil((Math.max(...pts.map((p) => p.gplus_above_avg)) + 0.35) * 2) / 2);
     const minG = Math.min(-1.5, Math.floor((Math.min(...pts.map((p) => p.gplus_above_avg)) - 0.35) * 2) / 2);
 
     const xScale = (sal) => pad.left + ((Math.log10(sal) - logMin) / (logMax - logMin)) * cw;
     const yScale = (g) => pad.top + ((maxG - g) / (maxG - minG)) * ch;
 
-    const medSal = pr.summary.median_guaranteed_comp_usd;
+    const medSal = pr.summary.median_guaranteed_comp_usd || 400_000;
     const mx = xScale(Math.max(minSal, Math.min(maxSal, medSal)));
     const yZero = yScale(0);
 
-    // Subtle Quadrant Tints
-    svg.appendChild(svgEl('rect', { x: pad.left, y: pad.top, width: mx - pad.left, height: yZero - pad.top, fill: 'rgba(22,101,52,0.045)' }));
-    svg.appendChild(svgEl('rect', { x: mx, y: pad.top, width: W - pad.right - mx, height: yZero - pad.top, fill: 'rgba(0,58,93,0.035)' }));
-    svg.appendChild(svgEl('rect', { x: mx, y: yZero, width: W - pad.right - mx, height: pad.top + ch - yZero, fill: 'rgba(185,28,28,0.04)' }));
+    // 4 Quadrant Tints
+    svg.appendChild(svgEl('rect', { x: pad.left, y: pad.top, width: mx - pad.left, height: yZero - pad.top, fill: 'rgba(21,128,61,0.05)' }));
+    svg.appendChild(svgEl('rect', { x: mx, y: pad.top, width: W - pad.right - mx, height: yZero - pad.top, fill: 'rgba(0,58,93,0.04)' }));
+    svg.appendChild(svgEl('rect', { x: mx, y: yZero, width: W - pad.right - mx, height: pad.top + ch - yZero, fill: 'rgba(185,28,28,0.045)' }));
     svg.appendChild(svgEl('rect', { x: pad.left, y: yZero, width: mx - pad.left, height: pad.top + ch - yZero, fill: 'rgba(100,116,139,0.03)' }));
 
-    // Horizontal gridlines
     for (let g = Math.ceil(minG); g <= Math.floor(maxG); g += 0.5) {
       if (Math.abs(g * 2 - Math.round(g * 2)) > 0.01) continue;
       if (Math.abs(g % 1) > 0.01 && maxG - minG > 3.5) continue;
@@ -1157,10 +1230,7 @@
       const isZero = Math.abs(g) < 0.001;
       svg.appendChild(
         svgEl('line', {
-          x1: pad.left,
-          x2: W - pad.right,
-          y1: y,
-          y2: y,
+          x1: pad.left, x2: W - pad.right, y1: y, y2: y,
           stroke: isZero ? COLORS.slate : COLORS.grid,
           'stroke-width': isZero ? 1.3 : 1,
           'stroke-dasharray': isZero ? '4,3' : '',
@@ -1168,34 +1238,24 @@
       );
       svg.appendChild(
         svgEl('text', {
-          x: pad.left - 8,
-          y: y + 4,
-          'text-anchor': 'end',
-          fill: COLORS.slate,
-          'font-family': 'ui-monospace, Menlo, monospace',
-          'font-size': 10.5,
+          x: pad.left - 8, y: y + 4, 'text-anchor': 'end', fill: COLORS.slate,
+          'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 10.5,
         }, isZero ? '0.0' : fmtSigned(g, 1))
       );
     }
 
-    // X ticks (log scale)
     [100_000, 250_000, 500_000, 1_000_000, 2_000_000, 4_000_000, 8_000_000].forEach((sal) => {
       if (sal < minSal || sal > maxSal) return;
       const x = xScale(sal);
       svg.appendChild(svgEl('line', { x1: x, x2: x, y1: pad.top, y2: pad.top + ch, stroke: COLORS.grid }));
       svg.appendChild(
         svgEl('text', {
-          x,
-          y: pad.top + ch + 18,
-          'text-anchor': 'middle',
-          fill: COLORS.slate,
-          'font-family': 'ui-monospace, Menlo, monospace',
-          'font-size': 10.5,
+          x, y: pad.top + ch + 18, 'text-anchor': 'middle', fill: COLORS.slate,
+          'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 10.5,
         }, fmtUsdCompact(sal))
       );
     });
 
-    // Median salary vertical divider
     svg.appendChild(
       svgEl('line', {
         x1: mx, x2: mx, y1: pad.top, y2: pad.top + ch,
@@ -1205,52 +1265,23 @@
     svg.appendChild(
       svgEl('text', {
         x: mx, y: pad.top - 7, 'text-anchor': 'middle', fill: COLORS.slate,
-        'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 10, 'font-weight': 600,
-      }, `Median Salary ${fmtUsdCompact(medSal)}`)
+        'font-family': 'ui-monospace, Menlo, monospace', 'font-size': 10, 'font-weight': 700,
+      }, `Median ${fmtUsdCompact(medSal)}`)
     );
 
-    // Clear 4-Quadrant Labels for Casual Fans
-    svg.appendChild(
-      svgEl('text', { x: pad.left + 10, y: pad.top + 17, fill: COLORS.pos, 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.04em' }, 'BARGAIN GEMS')
-    );
-    svg.appendChild(
-      svgEl('text', { x: pad.left + 10, y: pad.top + 31, fill: COLORS.slate, 'font-size': 10 }, 'Below-median pay, positive impact')
-    );
+    // Quadrant Labels
+    svg.appendChild(svgEl('text', { x: pad.left + 10, y: pad.top + 16, fill: COLORS.pos, 'font-size': 10.5, 'font-weight': 800, 'letter-spacing': '0.05em' }, 'BARGAIN GEMS'));
+    svg.appendChild(svgEl('text', { x: W - pad.right - 10, y: pad.top + 16, 'text-anchor': 'end', fill: COLORS.azul, 'font-size': 10.5, 'font-weight': 800, 'letter-spacing': '0.05em' }, 'STAR PRODUCERS'));
+    svg.appendChild(svgEl('text', { x: W - pad.right - 10, y: pad.top + ch - 10, 'text-anchor': 'end', fill: COLORS.neg, 'font-size': 10.5, 'font-weight': 800, 'letter-spacing': '0.05em' }, 'UNDERPERFORMING SPEND'));
+    svg.appendChild(svgEl('text', { x: pad.left + 10, y: pad.top + ch - 10, fill: COLORS.slate, 'font-size': 10.5, 'font-weight': 800, 'letter-spacing': '0.05em' }, 'DEPTH'));
 
-    svg.appendChild(
-      svgEl('text', { x: W - pad.right - 10, y: pad.top + 17, 'text-anchor': 'end', fill: COLORS.azul, 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.04em' }, 'STAR PRODUCERS')
-    );
-    svg.appendChild(
-      svgEl('text', { x: W - pad.right - 10, y: pad.top + 31, 'text-anchor': 'end', fill: COLORS.slate, 'font-size': 10 }, 'High pay, strong on-pitch return')
-    );
-
-    svg.appendChild(
-      svgEl('text', { x: W - pad.right - 10, y: pad.top + ch - 20, 'text-anchor': 'end', fill: COLORS.neg, 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.04em' }, 'UNDERPERFORMING SPEND')
-    );
-    svg.appendChild(
-      svgEl('text', { x: W - pad.right - 10, y: pad.top + ch - 7, 'text-anchor': 'end', fill: COLORS.slate, 'font-size': 10 }, 'High pay, negative g+ impact')
-    );
-
-    svg.appendChild(
-      svgEl('text', { x: pad.left + 10, y: pad.top + ch - 20, fill: COLORS.slate, 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.04em' }, 'DEPTH / LOW MIN')
-    );
-    svg.appendChild(
-      svgEl('text', { x: pad.left + 10, y: pad.top + ch - 7, fill: COLORS.slate, 'font-size': 10 }, 'Low cost, below-avg g+')
-    );
-
-    // Axis title
     svg.appendChild(
       svgEl('text', {
-        x: pad.left + cw / 2,
-        y: H - 6,
-        'text-anchor': 'middle',
-        fill: COLORS.slate,
-        'font-size': 11.5,
-        'font-weight': 600,
-      }, '2026 Guaranteed Compensation (USD, log scale)')
+        x: pad.left + cw / 2, y: H - 6, 'text-anchor': 'middle', fill: COLORS.slate,
+        'font-size': 11, 'font-weight': 600,
+      }, `${pr.summary.salary_season} Guaranteed Compensation (USD, log scale)`)
     );
 
-    // Label standout players
     const byGplus = [...pts].sort((a, b) => b.gplus_above_avg - a.gplus_above_avg);
     const byComp = [...pts].sort((a, b) => b.guaranteed_comp_usd - a.guaranteed_comp_usd);
     const labelIds = new Set([
@@ -1271,7 +1302,7 @@
         cy: cy.toFixed(1),
         r: r.toFixed(1),
         fill,
-        'fill-opacity': 0.8,
+        'fill-opacity': 0.82,
         stroke: '#FFFFFF',
         'stroke-width': 1.5,
         cursor: 'pointer',
@@ -1281,7 +1312,7 @@
         tooltip.innerHTML = `
           <div class="tt-title">${esc(p.player_name)} (${esc(p.general_position)})</div>
           <div class="tt-mono">Guaranteed: ${fmtUsd(p.guaranteed_comp_usd)} &middot; Min: ${fmtInt(p.minutes_played)}</div>
-          <div class="tt-mono">g+ Above Avg: ${fmtSigned(p.gplus_above_avg, 3)} &middot; g+/$100k: ${fmtSigned(p.gplus_per_100k, 3)}</div>
+          <div class="tt-mono">g+: ${fmtSigned(p.gplus_above_avg, 3)} &middot; g+/$100k: ${fmtSigned(p.gplus_per_100k, 3)}</div>
         `;
         positionTooltip(tooltip, wrap, e.clientX, e.clientY);
       });
@@ -1318,7 +1349,7 @@
     const mode = document.getElementById('payrollFilter').value;
     const q = document.getElementById('payrollSearch').value.trim().toLowerCase();
 
-    const rows = DATA.payroll_gplus_2026.players.filter((p) => {
+    const rows = DATA.payroll_gplus.players.filter((p) => {
       if (mode === 'MATCHED' && (p.guaranteed_comp_usd === null || p.gplus_above_avg === null)) return false;
       if (mode === 'GPLUS' && p.gplus_above_avg === null) return false;
       if (q && !p.player_name.toLowerCase().includes(q) && !p.general_position.toLowerCase().includes(q)) {
@@ -1352,27 +1383,30 @@
       .join('');
   }
 
-  /* ---------- Meta, Controls & Boot ---------- */
+  /* ======================================================
+     META, CONTROLS & BOOT
+     ====================================================== */
 
   function renderMeta() {
     const m = DATA.meta;
-    document.getElementById('metaSource').textContent = m.data_source;
-    document.getElementById('metaLatestMatch').textContent = m.latest_match_date || '—';
+    const currYr = m.current_season;
+    document.title = `San Diego FC — ${currYr} Matchday Pulse & Analytics`;
+    document.getElementById('mastheadSubtitle').textContent =
+      `MLS Matchday Pulse & Analytics · ${currYr} Season`;
+    document.getElementById('metaLatestMatch').textContent = m.last_match_date || '—';
+    document.getElementById('metaSourcePill').textContent =
+      m.data_mode === 'offline_cache' ? 'Cached ASA Data' : 'Live ASA API';
     document.getElementById('footerSource').textContent = m.data_source;
-    document.getElementById('footerSeasons').textContent = (m.seasons || [2025, 2026]).join('–');
+    document.getElementById('footerSeasons').textContent = (m.available_seasons || []).join(', ');
     document.getElementById('footerMlspa').textContent = m.mlspa_release || '—';
-    document.getElementById('footerBuilt').textContent = m.last_built_utc || '—';
+    document.getElementById('footerBuilt').textContent = m.generated_at_utc || '—';
   }
 
   function wireControls() {
-    document.querySelectorAll('.seg-btn[data-season]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeCumSeason = btn.dataset.season;
-        document.querySelectorAll('.seg-btn[data-season]').forEach((b) => {
-          b.classList.toggle('active', b === btn);
-        });
-        renderCumulativeChart();
-      });
+    document.getElementById('resetSpotlightBtn').addEventListener('click', () => {
+      if (DATA && DATA.latest_match) {
+        selectMatchSpotlight(DATA.latest_match.match_num);
+      }
     });
 
     ['matchVenueFilter', 'matchResultFilter'].forEach((id) => {
@@ -1383,7 +1417,6 @@
     document.getElementById('payrollFilter').addEventListener('change', renderPayrollTable);
     document.getElementById('payrollSearch').addEventListener('input', renderPayrollTable);
 
-    // Collapsible road-trips ledger
     const toggleBtn = document.getElementById('toggleRoadTripsBtn');
     const tripsWrap = document.getElementById('roadTripsTableWrap');
     toggleBtn.addEventListener('click', () => {
@@ -1392,12 +1425,11 @@
       toggleBtn.setAttribute('aria-expanded', String(!collapsed));
     });
 
-    // CSV Downloads
     document.getElementById('downloadMatchesCsv').addEventListener('click', () => {
       if (!DATA) return;
       const rows = getFilteredMatches();
       downloadCsv(
-        'sdfc_2026_match_log.csv',
+        `sdfc_${DATA.meta.current_season}_match_log.csv`,
         ['Match', 'Date', 'Venue', 'Opponent', 'Score', 'Result', 'xGF', 'xGA', 'xGD', 'xPts', 'Travel_Miles', 'Days_Rest', 'Surface', 'Elevation_m'],
         rows.map((m) => [
           m.match_num, m.date, m.venue, m.opponent_name, m.score, m.result,
@@ -1409,9 +1441,9 @@
     document.getElementById('downloadTripsCsv').addEventListener('click', () => {
       if (!DATA) return;
       const st = sortState.roadTrips;
-      const rows = sortRows(DATA.travel_2026.road_trips, st.key, st.dir);
+      const rows = sortRows(DATA.travel.road_trips, st.key, st.dir);
       downloadCsv(
-        'sdfc_2026_road_trips.csv',
+        `sdfc_${DATA.meta.current_season}_road_trips.csv`,
         ['Match', 'Date', 'Opponent', 'Stadium', 'City', 'Score', 'Result', 'xGD', 'From_SD_Miles', 'Prev_Leg_Miles', 'TZ_Hops', 'Elevation_m', 'Surface', 'Days_Rest', 'Stress_Index'],
         rows.map((t) => [
           t.match_num, t.date, t.opponent_name, t.stadium, t.city, t.score, t.result, t.xg_diff,
@@ -1424,7 +1456,7 @@
       if (!DATA) return;
       const rows = getFilteredPayroll();
       downloadCsv(
-        'sdfc_2026_payroll_gplus.csv',
+        `sdfc_${DATA.meta.current_season}_payroll_gplus.csv`,
         ['Player', 'Position', 'Minutes', 'Base_Salary_USD', 'Guaranteed_Comp_USD', 'gPlus_Above_Avg', 'gPlus_Per_96', 'gPlus_Per_100k', 'Top_Action'],
         rows.map((p) => [
           p.player_name, p.general_position, p.minutes_played, p.base_salary_usd ?? '',
@@ -1447,9 +1479,18 @@
       const resp = await fetch(DATA_URL, { cache: 'no-store' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${DATA_URL}`);
       DATA = await resp.json();
+      activeCumSeason = String(DATA.meta.current_season);
+      spotlightMatchNum = DATA.latest_match ? DATA.latest_match.match_num : null;
+
       renderMeta();
-      renderOverview();
-      renderMatchHighlights();
+      renderSpotlight(DATA.latest_match);
+      renderMomentumChips();
+      renderSeasonGauge();
+      renderSeasonToggle();
+      renderCumulativeChart();
+      renderExpansionBenchmark();
+      renderSeasonLedger();
+      renderSeasonExtremes();
       renderMatchXgdChart();
       renderMatchLogTable();
       renderTravelTab();

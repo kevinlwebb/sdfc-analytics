@@ -2,8 +2,8 @@ name: Update & Deploy SDFC Analytics Dashboard
 
 on:
   schedule:
-    # Auto-refresh every Monday at 12:00 UTC ($0 on GitHub Actions)
-    - cron: "0 12 * * 1"
+    # Auto-refresh twice weekly (Mon & Thu 10:00 UTC) after MLS weekend & midweek matchdays
+    - cron: "0 10 * * 1,4"
   push:
     branches: ["main"]
   workflow_dispatch:
