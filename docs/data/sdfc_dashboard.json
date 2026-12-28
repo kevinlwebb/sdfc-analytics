@@ -11,9 +11,153 @@
       2025,
       2026
     ],
-    "last_built_utc": "2026-12-28T06:37:55Z",
+    "last_built_utc": "2026-12-28T07:59:51Z",
     "latest_match_date": "2026-11-08",
     "mlspa_release": "2026-04-16"
+  },
+  "story": {
+    "hero_headline": "A 25-Point Drop \u2014 But the Underlying Numbers Tell a Different Story",
+    "hero_dek": "San Diego FC fell from a historic 63-point debut in 2025 to 38 points in 2026 (9-11-14). Yet expected points (47.5 xPts) show SDFC left roughly 9.5 points on the table due to finishing and goalkeeping variance \u2014 the mirror opposite of 2025's +10.3-point overperformance.",
+    "recent_form": {
+      "record": "1-2-2",
+      "points": 5,
+      "max_points": 15,
+      "avg_xg_diff": 0.32,
+      "verdict": "Results lagged performance: just 5 of 15 points (1-2-2) despite out-chancing opponents by +0.32 xGD per match.",
+      "matches": [
+        {
+          "match_num": 30,
+          "date": "2026-10-18",
+          "opponent": "LAG",
+          "opponent_name": "LA Galaxy",
+          "home_away": "A",
+          "score": "2-2",
+          "result": "D",
+          "xg_diff": 1.63,
+          "sdfc_xg": 2.36,
+          "opp_xg": 0.73
+        },
+        {
+          "match_num": 31,
+          "date": "2026-10-25",
+          "opponent": "SEA",
+          "opponent_name": "Seattle Sounders FC",
+          "home_away": "H",
+          "score": "2-2",
+          "result": "D",
+          "xg_diff": 2.33,
+          "sdfc_xg": 3.23,
+          "opp_xg": 0.9
+        },
+        {
+          "match_num": 32,
+          "date": "2026-10-29",
+          "opponent": "VAN",
+          "opponent_name": "Vancouver Whitecaps FC",
+          "home_away": "A",
+          "score": "1-4",
+          "result": "L",
+          "xg_diff": 0.0,
+          "sdfc_xg": 2.91,
+          "opp_xg": 2.9
+        },
+        {
+          "match_num": 33,
+          "date": "2026-10-31",
+          "opponent": "STL",
+          "opponent_name": "St. Louis City SC",
+          "home_away": "A",
+          "score": "1-0",
+          "result": "W",
+          "xg_diff": -1.11,
+          "sdfc_xg": 1.0,
+          "opp_xg": 2.11
+        },
+        {
+          "match_num": 34,
+          "date": "2026-11-08",
+          "opponent": "SKC",
+          "opponent_name": "Sporting Kansas City",
+          "home_away": "H",
+          "score": "0-1",
+          "result": "L",
+          "xg_diff": -1.26,
+          "sdfc_xg": 1.45,
+          "opp_xg": 2.71
+        }
+      ]
+    },
+    "storylines": [
+      {
+        "id": "luck_pendulum",
+        "kicker": "Variance & Regression",
+        "title": "The Luck Pendulum",
+        "stat": "19.8-pt swing",
+        "tone": "amber",
+        "body": "In 2025, SDFC outperformed its expected points by +10.3 (63 pts vs. 52.7 xPts). In 2026, the pendulum swung hard the other way at -9.5 (38 pts vs. 47.5 xPts) \u2014 nearly a 20-point swing in finishing and goalkeeping fortune."
+      },
+      {
+        "id": "turf_altitude",
+        "kicker": "Road Conditions",
+        "title": "The Turf & Altitude Wall",
+        "stat": "0.33 turf / 0.00 alt PPG",
+        "tone": "neg",
+        "body": "SDFC averaged 1.19 PPG across 31 matches on natural grass, but dropped to 0.33 PPG (0-1-2) on artificial turf and 0.00 PPG (0-0-2) in high-altitude venues (>1,000m)."
+      },
+      {
+        "id": "value_watch",
+        "kicker": "Squad Efficiency",
+        "title": "Value & Star Watch",
+        "stat": "+1.60 g+ / $100k",
+        "tone": "pos",
+        "body": "Anders Dreyer led the club on the pitch at +2.41 g+ across 3,264 minutes, while Manu Duah delivered the best bargain at +1.60 g+ per $100k on a $92k salary."
+      }
+    ],
+    "match_highlights": {
+      "best_win": {
+        "match_num": 13,
+        "date": "2026-05-14",
+        "venue": "H",
+        "opponent_name": "Austin FC",
+        "opponent_abbr": "ATX",
+        "score": "5-0",
+        "result": "W",
+        "sdfc_xg": 2.53,
+        "opp_xg": 0.61,
+        "xg_diff": 1.92
+      },
+      "toughest_loss": {
+        "match_num": 25,
+        "date": "2026-09-14",
+        "venue": "H",
+        "opponent_name": "Philadelphia Union",
+        "opponent_abbr": "PHI",
+        "score": "0-5",
+        "result": "L",
+        "sdfc_xg": 1.38,
+        "opp_xg": 4.0,
+        "xg_diff": -2.63
+      },
+      "biggest_xg_robbery": {
+        "match_num": 31,
+        "date": "2026-10-25",
+        "venue": "H",
+        "opponent_name": "Seattle Sounders FC",
+        "opponent_abbr": "SEA",
+        "score": "2-2",
+        "result": "D",
+        "sdfc_xg": 3.23,
+        "opp_xg": 0.9,
+        "xg_diff": 2.33
+      }
+    },
+    "expansion_callout": "SDFC's 63-point debut in 2025 ranks #1 among modern MLS expansion clubs (2017\u20132025), ahead of Los Angeles FC (57) and St. Louis CITY SC (56) \u2014 setting a high bar that makes 2026's 38-point sophomore dip look sharper than the underlying chance balance.",
+    "section_narratives": {
+      "overview": "San Diego FC's 2026 table finish (38 pts) masks a far steadier chance-creation profile (47.5 xPts) \u2014 the exact inverse of their red-hot finishing run in 2025.",
+      "matches": "Across 34 matches, SDFC posted 59.6 xG for and 64.2 xG against (-4.54 xGD), frequently out-creating opponents without converting those edges into three points.",
+      "travel": "Logging 31,726 miles and 23 timezone hops took a clear toll: SDFC earned 1.35 PPG at Snapdragon vs. 0.88 PPG on the road, and went winless on artificial turf (0-1-2) and at altitude (0-0-2).",
+      "payroll": "With $24.39M in guaranteed payroll (led by Hirving Lozano at $9.33M), SDFC's biggest on-pitch surplus came from high-minute producers like Anders Dreyer and bargain breakout Manu Duah."
+    }
   },
   "seasons": {
     "2025": {

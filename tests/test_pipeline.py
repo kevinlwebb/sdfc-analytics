@@ -31,6 +31,7 @@ class TestSDFCDashboardPipeline(unittest.TestCase):
     def test_top_level_schema_and_meta(self) -> None:
         expected_keys = {
             "meta",
+            "story",
             "seasons",
             "match_log_2026",
             "travel_2026",
@@ -162,6 +163,35 @@ class TestSDFCDashboardPipeline(unittest.TestCase):
             by_name["San Diego FC (2026)"]["points"],
             self.data["seasons"]["2026"]["points"],
         )
+
+    def test_story_narratives_and_form(self) -> None:
+        story = self.data["story"]
+        self.assertIsInstance(story["hero_headline"], str)
+        self.assertGreater(len(story["hero_headline"]), 20)
+        self.assertIsInstance(story["hero_dek"], str)
+        self.assertGreater(len(story["hero_dek"]), 40)
+
+        form = story["recent_form"]
+        self.assertEqual(len(form["matches"]), 5)
+        self.assertIsInstance(form["verdict"], str)
+        for m in form["matches"]:
+            self.assertIn(m["home_away"], {"H", "A"})
+            self.assertIn(m["result"], {"W", "D", "L"})
+
+        storylines = story["storylines"]
+        self.assertGreaterEqual(len(storylines), 3)
+        ids = {s["id"] for s in storylines}
+        self.assertTrue({"luck_pendulum", "turf_altitude", "value_watch"}.issubset(ids))
+
+        highlights = story["match_highlights"]
+        self.assertIsNotNone(highlights["best_win"])
+        self.assertIsNotNone(highlights["toughest_loss"])
+        self.assertIsNotNone(highlights["biggest_xg_robbery"])
+
+        narratives = story["section_narratives"]
+        self.assertEqual(set(narratives.keys()), {"overview", "matches", "travel", "payroll"})
+        for text in narratives.values():
+            self.assertGreater(len(text), 30)
 
     def test_offline_roundtrip_and_docs_json(self) -> None:
         self.assertTrue(DEFAULT_OUTPUT_PATH.exists())

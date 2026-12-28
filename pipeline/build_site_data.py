@@ -1068,6 +1068,296 @@ def build_expansion_benchmark(
     }
 
 
+def _fmt_usd_short(val: int | float | None) -> str:
+    if val is None:
+        return "—"
+    if val >= 1_000_000:
+        return f"${val / 1_000_000:.2f}M"
+    if val >= 1_000:
+        return f"${round(val / 1_000):,}k"
+    return f"${int(round(val)):,}"
+
+
+def build_story(
+    season_2025: dict[str, Any],
+    season_2026: dict[str, Any],
+    yoy_delta: dict[str, Any],
+    match_log_2026: list[dict[str, Any]],
+    travel_2026: dict[str, Any],
+    payroll_gplus_2026: dict[str, Any],
+    expansion_benchmark: dict[str, Any],
+) -> dict[str, Any]:
+    """Generate dynamic journalistic headlines, form strip, storylines, and tab takeaways."""
+    pts_diff_26 = season_2026["points_minus_xpoints"]
+    pts_diff_25 = season_2025["points_minus_xpoints"]
+    yoy_pts = yoy_delta["points"]
+    luck_swing = round(abs(pts_diff_25 - pts_diff_26), 1)
+
+    # 1. Dynamic Hero Headline & Dek
+    if yoy_pts <= -10 and pts_diff_26 <= -4.0:
+        hero_headline = (
+            f"A {abs(yoy_pts)}-Point Drop — But the Underlying Numbers Tell a Different Story"
+        )
+        hero_dek = (
+            f"San Diego FC fell from a historic {season_2025['points']}-point debut in 2025 to "
+            f"{season_2026['points']} points in 2026 ({season_2026['wins']}-{season_2026['draws']}-{season_2026['losses']}). "
+            f"Yet expected points ({season_2026['xpoints']:.1f} xPts) show SDFC left roughly "
+            f"{abs(pts_diff_26):.1f} points on the table due to finishing and goalkeeping variance — "
+            f"the mirror opposite of 2025's {pts_diff_25:+.1f}-point overperformance."
+        )
+    elif yoy_pts >= 5:
+        hero_headline = (
+            f"Up {yoy_pts} Points Year-Over-Year — San Diego FC's Surge in Context"
+        )
+        hero_dek = (
+            f"Through {season_2026['games_played']} matches in 2026, San Diego FC has collected "
+            f"{season_2026['points']} points ({season_2026['wins']}-{season_2026['draws']}-{season_2026['losses']}), "
+            f"tracking {pts_diff_26:+.1f} against an expected pace of {season_2026['xpoints']:.1f} xPts."
+        )
+    else:
+        hero_headline = (
+            f"{season_2026['points']} Points Through {season_2026['games_played']} Matches — "
+            f"Inside San Diego FC's 2026 Underlying Numbers"
+        )
+        hero_dek = (
+            f"San Diego FC sits at {season_2026['wins']}-{season_2026['draws']}-{season_2026['losses']} "
+            f"({season_2026['ppg']:.2f} PPG) compared to {season_2026['xpoints']:.1f} expected points "
+            f"({pts_diff_26:+.1f} vs. model), following a {season_2025['points']}-point expansion debut in 2025."
+        )
+
+    # 2. Recent Form (Last 5 completed matches)
+    last_5 = match_log_2026[-5:]
+    f_w = sum(1 for m in last_5 if m["result"] == "W")
+    f_d = sum(1 for m in last_5 if m["result"] == "D")
+    f_l = sum(1 for m in last_5 if m["result"] == "L")
+    f_pts = sum(m["points"] for m in last_5)
+    f_avg_xgd = round(sum(m["xg_diff"] for m in last_5) / len(last_5), 2) if last_5 else 0.0
+
+    if f_pts >= 10:
+        verdict = (
+            f"Surging down the stretch: {f_pts} of {len(last_5) * 3} points ({f_w}-{f_d}-{f_l}) "
+            f"with a {f_avg_xgd:+.2f} average xG differential."
+        )
+    elif f_pts <= 5 and f_avg_xgd > 0.1:
+        verdict = (
+            f"Results lagged performance: just {f_pts} of {len(last_5) * 3} points ({f_w}-{f_d}-{f_l}) "
+            f"despite out-chancing opponents by {f_avg_xgd:+.2f} xGD per match."
+        )
+    elif f_pts <= 5:
+        verdict = (
+            f"A tough closing stretch: {f_pts} of {len(last_5) * 3} points ({f_w}-{f_d}-{f_l}) "
+            f"with a {f_avg_xgd:+.2f} average xG differential."
+        )
+    else:
+        verdict = (
+            f"Steady recent pace: {f_pts} of {len(last_5) * 3} points ({f_w}-{f_d}-{f_l}) "
+            f"and {f_avg_xgd:+.2f} average xGD across the last {len(last_5)} matches."
+        )
+
+    recent_form = {
+        "record": f"{f_w}-{f_d}-{f_l}",
+        "points": f_pts,
+        "max_points": len(last_5) * 3,
+        "avg_xg_diff": f_avg_xgd,
+        "verdict": verdict,
+        "matches": [
+            {
+                "match_num": m["match_num"],
+                "date": m["date"],
+                "opponent": m["opponent_abbr"],
+                "opponent_name": m["opponent_name"],
+                "home_away": m["venue"],
+                "score": m["score"],
+                "result": m["result"],
+                "xg_diff": m["xg_diff"],
+                "sdfc_xg": m["sdfc_xg"],
+                "opp_xg": m["opp_xg"],
+            }
+            for m in last_5
+        ],
+    }
+
+    # 3. Key Storylines ("What to Watch" cards)
+    splits_by_name = {s["split"]: s for s in travel_2026["splits"]}
+    grass = splits_by_name.get("Natural Grass", {"ppg": 0.0, "w": 0, "d": 0, "l": 0, "gp": 0})
+    turf = splits_by_name.get("Artificial Turf", {"ppg": 0.0, "w": 0, "d": 0, "l": 0, "gp": 0})
+    alt = splits_by_name.get("High Altitude (>1,000m)", {"ppg": 0.0, "w": 0, "d": 0, "l": 0, "gp": 0})
+    home_sp = splits_by_name.get("Home (Snapdragon)", {"ppg": 0.0, "w": 0, "d": 0, "l": 0})
+    away_sp = splits_by_name.get("Away", {"ppg": 0.0, "w": 0, "d": 0, "l": 0})
+
+    pr_sum = payroll_gplus_2026["summary"]
+    top_gp = pr_sum.get("top_gplus_player") or {}
+    best_val = pr_sum.get("best_value_player") or {}
+    top_earner = pr_sum.get("top_earner") or {}
+
+    storylines = [
+        {
+            "id": "luck_pendulum",
+            "kicker": "Variance & Regression",
+            "title": "The Luck Pendulum",
+            "stat": f"{luck_swing:.1f}-pt swing",
+            "tone": "amber",
+            "body": (
+                f"In 2025, SDFC outperformed its expected points by {pts_diff_25:+.1f} "
+                f"({season_2025['points']} pts vs. {season_2025['xpoints']:.1f} xPts). "
+                f"In 2026, the pendulum swung hard the other way at {pts_diff_26:+.1f} "
+                f"({season_2026['points']} pts vs. {season_2026['xpoints']:.1f} xPts) — "
+                f"nearly a {luck_swing:.0f}-point swing in finishing and goalkeeping fortune."
+            ),
+        },
+        {
+            "id": "turf_altitude",
+            "kicker": "Road Conditions",
+            "title": "The Turf & Altitude Wall",
+            "stat": f"{turf['ppg']:.2f} turf / {alt['ppg']:.2f} alt PPG",
+            "tone": "neg",
+            "body": (
+                f"SDFC averaged {grass['ppg']:.2f} PPG across {grass['gp']} matches on natural grass, "
+                f"but dropped to {turf['ppg']:.2f} PPG ({turf['w']}-{turf['d']}-{turf['l']}) on artificial turf "
+                f"and {alt['ppg']:.2f} PPG ({alt['w']}-{alt['d']}-{alt['l']}) in high-altitude venues (>1,000m)."
+            ),
+        },
+        {
+            "id": "value_watch",
+            "kicker": "Squad Efficiency",
+            "title": "Value & Star Watch",
+            "stat": (
+                f"{best_val.get('gplus_per_100k', 0):+.2f} g+ / $100k"
+                if best_val
+                else "Payroll vs. g+"
+            ),
+            "tone": "pos",
+            "body": (
+                f"{top_gp.get('name', 'Top contributor')} led the club on the pitch at "
+                f"{top_gp.get('gplus_above_avg', 0):+.2f} g+ across {top_gp.get('minutes_played', 0):,} minutes, "
+                f"while {best_val.get('name', 'breakout value')} delivered the best bargain at "
+                f"{best_val.get('gplus_per_100k', 0):+.2f} g+ per $100k on a "
+                f"{_fmt_usd_short(best_val.get('guaranteed_comp_usd'))} salary."
+            ),
+        },
+    ]
+
+    # 4. Match Highlights (Best Win, Toughest Loss, Biggest xG Robbery)
+    wins = [m for m in match_log_2026 if m["result"] == "W"]
+    losses = [m for m in match_log_2026 if m["result"] == "L"]
+    non_wins = [m for m in match_log_2026 if m["result"] != "W"]
+
+    def _pack_highlight(m: dict[str, Any] | None) -> dict[str, Any] | None:
+        if not m:
+            return None
+        return {
+            "match_num": m["match_num"],
+            "date": m["date"],
+            "venue": m["venue"],
+            "opponent_name": m["opponent_name"],
+            "opponent_abbr": m["opponent_abbr"],
+            "score": m["score"],
+            "result": m["result"],
+            "sdfc_xg": m["sdfc_xg"],
+            "opp_xg": m["opp_xg"],
+            "xg_diff": m["xg_diff"],
+        }
+
+    best_win = (
+        max(
+            wins,
+            key=lambda m: (m["sdfc_goals"] - m["opp_goals"], m["xg_diff"], m["sdfc_goals"]),
+        )
+        if wins
+        else None
+    )
+    toughest_loss = (
+        min(
+            losses,
+            key=lambda m: (m["sdfc_goals"] - m["opp_goals"], m["xg_diff"]),
+        )
+        if losses
+        else None
+    )
+    biggest_robbery = (
+        max(
+            non_wins,
+            key=lambda m: (m["xg_diff"], -(m["sdfc_goals"] - m["opp_goals"])),
+        )
+        if non_wins
+        else None
+    )
+
+    match_highlights = {
+        "best_win": _pack_highlight(best_win),
+        "toughest_loss": _pack_highlight(toughest_loss),
+        "biggest_xg_robbery": _pack_highlight(biggest_robbery),
+    }
+
+    # 5. Expansion-Era Callout
+    debut_clubs = [
+        c for c in expansion_benchmark["clubs"] if not (c["is_sdfc"] and c["season"] == 2026)
+    ]
+    debut_sorted = sorted(debut_clubs, key=lambda c: c["points"], reverse=True)
+    sdfc_25_rank = next(
+        (i + 1 for i, c in enumerate(debut_sorted) if c["is_sdfc"] and c["season"] == 2025),
+        1,
+    )
+    top_others = [c for c in debut_sorted if not c["is_sdfc"]][:2]
+    others_str = " and ".join(f"{c['club']} ({c['points']})" for c in top_others)
+    expansion_callout = (
+        f"SDFC's {season_2025['points']}-point debut in 2025 ranks #{sdfc_25_rank} among modern "
+        f"MLS expansion clubs (2017–2025), ahead of {others_str} — setting a high bar that "
+        f"makes 2026's {season_2026['points']}-point sophomore dip look sharper than the underlying chance balance."
+    )
+
+    # 6. Section Narratives (1-2 sentence plain-English takeaway per tab)
+    tr_sum = travel_2026["summary"]
+    section_narratives = {
+        "overview": (
+            f"San Diego FC's 2026 table finish ({season_2026['points']} pts) masks a far steadier "
+            f"chance-creation profile ({season_2026['xpoints']:.1f} xPts) — the exact inverse of "
+            f"their red-hot finishing run in 2025."
+        ),
+        "matches": (
+            f"Across 34 matches, SDFC posted {season_2026['xg_for']:.1f} xG for and "
+            f"{season_2026['xg_against']:.1f} xG against ({season_2026['xg_diff']:+.2f} xGD), "
+            f"frequently out-creating opponents without converting those edges into three points."
+        ),
+        "travel": (
+            f"Logging {tr_sum['total_travel_miles']:,.0f} miles and {tr_sum['total_tz_hops']} timezone hops "
+            f"took a clear toll: SDFC earned {home_sp['ppg']:.2f} PPG at Snapdragon vs. {away_sp['ppg']:.2f} PPG "
+            f"on the road, and went winless on artificial turf ({turf['w']}-{turf['d']}-{turf['l']}) and at altitude ({alt['w']}-{alt['d']}-{alt['l']})."
+        ),
+        "payroll": (
+            f"With {_fmt_usd_short(pr_sum['total_guaranteed_comp_usd'])} in guaranteed payroll "
+            f"(led by {top_earner.get('name', 'top earner')} at {_fmt_usd_short(top_earner.get('guaranteed_comp_usd'))}), "
+            f"SDFC's biggest on-pitch surplus came from high-minute producers like {top_gp.get('name', 'team leader')} "
+            f"and bargain breakout {best_val.get('name', 'value leader')}."
+        ),
+    }
+
+    return {
+        "hero_headline": hero_headline,
+        "hero_dek": hero_dek,
+        "recent_form": recent_form,
+        "storylines": storylines,
+        "match_highlights": match_highlights,
+        "expansion_callout": expansion_callout,
+        "section_narratives": section_narratives,
+    }
+
+
+def _ensure_story(payload: dict[str, Any]) -> dict[str, Any]:
+    """Ensure cached payloads always carry an up-to-date story object."""
+    if "story" not in payload:
+        payload["story"] = build_story(
+            season_2025=payload["seasons"]["2025"],
+            season_2026=payload["seasons"]["2026"],
+            yoy_delta=payload["seasons"]["yoy_delta"],
+            match_log_2026=payload["match_log_2026"],
+            travel_2026=payload["travel_2026"],
+            payroll_gplus_2026=payload["payroll_gplus_2026"],
+            expansion_benchmark=payload["expansion_benchmark"],
+        )
+    return payload
+
+
 def build_dashboard_data(
     offline: bool = False,
     cache_path: Path = DEFAULT_OUTPUT_PATH,
@@ -1078,7 +1368,7 @@ def build_dashboard_data(
             raise FileNotFoundError(f"Offline cache not found at {cache_path}")
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
         cached.setdefault("meta", {})["data_mode"] = "offline_cache"
-        return cached
+        return _ensure_story(cached)
 
     try:
         teams_raw = fetch_asa_json("/teams")
@@ -1100,7 +1390,7 @@ def build_dashboard_data(
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
             cached.setdefault("meta", {})["data_mode"] = "offline_cache"
             cached["meta"]["fallback_reason"] = str(exc)
-            return cached
+            return _ensure_story(cached)
         raise
 
     teams_by_id = {t["team_id"]: t for t in teams_raw if t.get("team_id")}
@@ -1126,6 +1416,15 @@ def build_dashboard_data(
     travel_2026 = build_travel_2026(match_log_2026)
     payroll_gplus_2026 = build_payroll_gplus_2026(salaries_2026, gplus_2026, players_by_id)
     expansion_benchmark = build_expansion_benchmark(season_2025, season_2026)
+    story = build_story(
+        season_2025=season_2025,
+        season_2026=season_2026,
+        yoy_delta=yoy_delta,
+        match_log_2026=match_log_2026,
+        travel_2026=travel_2026,
+        payroll_gplus_2026=payroll_gplus_2026,
+        expansion_benchmark=expansion_benchmark,
+    )
 
     latest_match_date = match_log_2026[-1]["date"] if match_log_2026 else None
     built_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1144,6 +1443,7 @@ def build_dashboard_data(
             "latest_match_date": latest_match_date,
             "mlspa_release": payroll_gplus_2026["summary"]["mlspa_release"],
         },
+        "story": story,
         "seasons": {
             "2025": season_2025,
             "2026": season_2026,
