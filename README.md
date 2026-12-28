@@ -1,6 +1,12 @@
 # San Diego FC Analytics Lab (`sdfc-analytics`)
 
-A dedicated, zero-cost (**$0**) San Diego FC personal analytics hub and static GitHub Pages dashboard styled in **Chrome & Azul** (`#00263A` / `#003A5D`, `#C4CED4`, and San Diego coastal gradients).
+[![Live Dashboard](https://img.shields.io/badge/Live%20Site-GitHub%20Pages-003A5D?logo=github)](https://kevinlwebb.github.io/sdfc-analytics/)
+[![Deploy Dashboard](https://github.com/kevinlwebb/sdfc-analytics/actions/workflows/update-dashboard.yml/badge.svg)](https://github.com/kevinlwebb/sdfc-analytics/actions/workflows/update-dashboard.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**Live Dashboard:** https://kevinlwebb.github.io/sdfc-analytics/
+
+A zero-cost (**\$0**) San Diego FC data journalism & interactive analytics hub backed by live **2025–2026 American Soccer Analysis (ASA)** data and auto-deployed via GitHub Actions + GitHub Pages.
 
 Built to integrate and showcase:
 - **`pitchclimate`** — Western Conference travel distance, timezone hops, altitude (Colorado/RSL), artificial turf (Seattle/Portland/Vancouver), and Snapdragon Stadium's mild coastal climate.
