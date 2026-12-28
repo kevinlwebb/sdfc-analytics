@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>San Diego FC — Performance &amp; Data Ledger (2025–2026)</title>
+  <meta
+    name="description"
+    content="Live 2025–2026 San Diego FC analytics built from the American Soccer Analysis API: expected goals, cumulative xPoints, travel & altitude splits, and MLSPA payroll efficiency."
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <div class="masthead-title">
+        <span class="club-code">SDFC</span>
+        <div>
+          <h1>San Diego FC</h1>
+          <p class="subtitle">MLS Regular Season Performance, Travel &amp; Payroll Ledger &middot; 2025–2026</p>
+        </div>
+      </div>
+      <div class="masthead-meta">
+        <div class="meta-row">
+          <span class="meta-label">Source</span>
+          <span class="meta-value" id="metaSource">American Soccer Analysis API</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">Through</span>
+          <span class="meta-value mono" id="metaLatestMatch">—</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tab-bar" aria-label="Analytics sections">
+    <div class="container tab-bar-inner" role="tablist">
+      <button class="tab-link active" role="tab" aria-selected="true" data-tab="overview">
+        Season Overview
+      </button>
+      <button class="tab-link" role="tab" aria-selected="false" data-tab="matches">
+        Match Log &amp; xG
+      </button>
+      <button class="tab-link" role="tab" aria-selected="false" data-tab="travel">
+        Travel &amp; Environment
+      </button>
+      <button class="tab-link" role="tab" aria-selected="false" data-tab="payroll">
+        Payroll &amp; Value (g+)
+      </button>
+    </div>
+  </nav>
+
+  <main class="container main">
+    <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+
+    <!-- TAB 1: SEASON OVERVIEW -->
+    <section id="tab-overview" class="tab-panel active" role="tabpanel">
+      <div id="overviewKpis" class="kpi-strip"></div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Cumulative Points vs. Expected Points (xPts)</h2>
+            <p class="panel-note">Matchday-by-matchday actual points against ASA expected points model</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Season selector">
+            <button class="seg-btn active" data-season="2026">2026</button>
+            <button class="seg-btn" data-season="2025">2025</button>
+          </div>
+        </div>
+        <div class="chart-legend" id="cumLegend"></div>
+        <div class="chart-wrap">
+          <svg id="cumPointsSvg" class="chart-svg" viewBox="0 0 920 310" role="img" aria-label="Cumulative Points versus Expected Points"></svg>
+          <div id="cumTooltip" class="tooltip hidden"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Season-by-Season Summary</h2>
+            <p class="panel-note">34-match MLS regular season totals &amp; year-over-year delta</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="seasonSummaryTable">
+            <thead>
+              <tr>
+                <th>Season</th>
+                <th class="num">GP</th>
+                <th class="num">W-D-L</th>
+                <th class="num">Pts</th>
+                <th class="num">xPts</th>
+                <th class="num">Pts&minus;xPts</th>
+                <th class="num">PPG</th>
+                <th class="num">GF</th>
+                <th class="num">GA</th>
+                <th class="num">GD</th>
+                <th class="num">xGF</th>
+                <th class="num">xGA</th>
+                <th class="num">xGD</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Expansion-Era Benchmark (2017–2026)</h2>
+            <p class="panel-note">SDFC 2025 debut &amp; 2026 regular season vs. modern MLS expansion debuts (dashed rule = historical avg)</p>
+          </div>
+        </div>
+        <div class="two-col-bench">
+          <div class="chart-wrap">
+            <svg id="expansionSvg" class="chart-svg" viewBox="0 0 460 270" role="img" aria-label="Expansion era points comparison"></svg>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="expansionTable">
+              <thead>
+                <tr>
+                  <th>Club</th>
+                  <th class="num">Season</th>
+                  <th class="num">W-D-L</th>
+                  <th class="num">Pts</th>
+                  <th class="num">PPG</th>
+                  <th class="num">GD</th>
+                  <th>Playoffs</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MATCH LOG & xG -->
+    <section id="tab-matches" class="tab-panel" role="tabpanel">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>2026 Match-by-Match xG Differential &amp; 5-Match Rolling Average</h2>
+            <p class="panel-note">Bars show single-match xGD (SDFC xG minus opponent xG); line tracks 5-match rolling xGD</p>
+          </div>
+          <div class="chart-legend compact">
+            <span class="legend-item"><span class="swatch pos"></span>Positive xGD</span>
+            <span class="legend-item"><span class="swatch neg"></span>Negative xGD</span>
+            <span class="legend-item"><span class="swatch-line primary"></span>5-Match Rolling</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="matchXgdSvg" class="chart-svg" viewBox="0 0 920 250" role="img" aria-label="2026 match xG differential chart"></svg>
+          <div id="matchTooltip" class="tooltip hidden"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>2026 Regular Season Match Log</h2>
+            <p class="panel-note" id="matchCountNote">34 matches</p>
+          </div>
+          <div class="controls-bar">
+            <select id="matchVenueFilter" class="control-select" aria-label="Filter by venue">
+              <option value="ALL">All Venues</option>
+              <option value="H">Home Only</option>
+              <option value="A">Away Only</option>
+            </select>
+            <select id="matchResultFilter" class="control-select" aria-label="Filter by result">
+              <option value="ALL">All Results</option>
+              <option value="W">Wins</option>
+              <option value="D">Draws</option>
+              <option value="L">Losses</option>
+            </select>
+            <input id="matchSearchInput" class="control-input" type="search" placeholder="Filter opponent…" aria-label="Filter opponent" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table sortable" id="matchLogTable">
+            <thead>
+              <tr>
+                <th class="num" data-sort="match_num">#</th>
+                <th data-sort="date">Date</th>
+                <th data-sort="venue">H/A</th>
+                <th data-sort="opponent_name">Opponent</th>
+                <th class="num">Score</th>
+                <th data-sort="result">Res</th>
+                <th class="num" data-sort="sdfc_xg">xGF</th>
+                <th class="num" data-sort="opp_xg">xGA</th>
+                <th class="num" data-sort="xg_diff">xGD</th>
+                <th class="num" data-sort="xpoints">xPts</th>
+                <th class="num" data-sort="travel_miles">Travel (mi)</th>
+                <th class="num" data-sort="days_rest">Rest (d)</th>
+                <th data-sort="surface">Surface</th>
+                <th class="num" data-sort="elevation_m">Elev (m)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TRAVEL & ENVIRONMENT -->
+    <section id="tab-travel" class="tab-panel" role="tabpanel">
+      <div id="travelKpis" class="kpi-strip"></div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>2026 Contextual Performance Splits</h2>
+            <p class="panel-note">Actual 2026 PPG and xG differential segmented by venue, surface, altitude (&gt;1,000m), and rest (&le;4 days)</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="splitsTable">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Split</th>
+                <th class="num">GP</th>
+                <th class="num">W-D-L</th>
+                <th class="num">Pts</th>
+                <th class="num">PPG</th>
+                <th>PPG Scale</th>
+                <th class="num">xGF</th>
+                <th class="num">xGA</th>
+                <th class="num">xGD</th>
+                <th class="num">xGD/G</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>2026 Road-Trip Distance &amp; Environmental Stress Log</h2>
+            <p class="panel-note">All 17 regular-season away fixtures; click any column header to sort</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table sortable" id="roadTripsTable">
+            <thead>
+              <tr>
+                <th class="num" data-sort="match_num">#</th>
+                <th data-sort="date">Date</th>
+                <th data-sort="opponent_name">Opponent</th>
+                <th>Venue</th>
+                <th class="num">Score</th>
+                <th data-sort="result">Res</th>
+                <th class="num" data-sort="xg_diff">xGD</th>
+                <th class="num" data-sort="distance_from_sd_miles">From SD (mi)</th>
+                <th class="num" data-sort="travel_from_prev_miles">Prev Leg (mi)</th>
+                <th class="num" data-sort="tz_hops">TZ Hops</th>
+                <th class="num" data-sort="elevation_m">Elev (m)</th>
+                <th data-sort="surface">Surface</th>
+                <th class="num" data-sort="days_rest">Rest (d)</th>
+                <th class="num" data-sort="stress_index">Stress</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PAYROLL & VALUE (g+) -->
+    <section id="tab-payroll" class="tab-panel" role="tabpanel">
+      <div id="payrollKpis" class="kpi-strip"></div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>2026 Guaranteed Compensation vs. Goals Added (g+) Above Average</h2>
+            <p class="panel-note">Logarithmic compensation axis; dot area scales with minutes played; dashed rules mark median salary and g+ = 0</p>
+          </div>
+          <div class="chart-legend compact">
+            <span class="legend-item"><span class="dot pos"></span>Positive g+</span>
+            <span class="legend-item"><span class="dot neg"></span>Negative g+</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="payrollScatterSvg" class="chart-svg" viewBox="0 0 920 340" role="img" aria-label="Guaranteed compensation versus goals added scatter plot"></svg>
+          <div id="scatterTooltip" class="tooltip hidden"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>2026 Squad Payroll &amp; Goals Added Efficiency</h2>
+            <p class="panel-note" id="payrollNote">MLSPA salary release joined with ASA goals-added (g+)</p>
+          </div>
+          <div class="controls-bar">
+            <select id="payrollFilter" class="control-select" aria-label="Filter players">
+              <option value="ALL">All Players</option>
+              <option value="MATCHED">With Both Salary &amp; g+</option>
+              <option value="GPLUS">With g+ Minutes</option>
+            </select>
+            <input id="payrollSearch" class="control-input" type="search" placeholder="Search player…" aria-label="Search player" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table sortable" id="payrollTable">
+            <thead>
+              <tr>
+                <th data-sort="player_name">Player</th>
+                <th data-sort="general_position">Pos</th>
+                <th class="num" data-sort="minutes_played">Min</th>
+                <th class="num" data-sort="base_salary_usd">Base Salary</th>
+                <th class="num" data-sort="guaranteed_comp_usd">Guaranteed Comp</th>
+                <th class="num" data-sort="gplus_above_avg">g+ Above Avg</th>
+                <th class="num" data-sort="gplus_per_96">g+ / 96</th>
+                <th class="num" data-sort="gplus_per_100k">g+ / $100k</th>
+                <th>Top Action (g+)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Data Provenance:</strong>
+        <span id="footerSource">American Soccer Analysis API</span>
+        &middot; Seasons: <span class="mono" id="footerSeasons">2025–2026</span>
+        &middot; MLSPA Release: <span class="mono" id="footerMlspa">—</span>
+      </div>
+      <div>
+        Last built: <span class="mono" id="footerBuilt">—</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
