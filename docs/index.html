@@ -3,426 +3,213 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>San Diego FC — Matchday Pulse &amp; Analytics</title>
+  <title>San Diego FC — Matchday Story &amp; Insights</title>
   <meta
     name="description"
-    content="Visual-first San Diego FC analytics powered by the live American Soccer Analysis API: Matchday Pulse, xG & expected points, travel & surface splits, and MLSPA payroll efficiency."
+    content="Plain-English San Diego FC matchday insights updated after every game: expected goals, lucky vs. unlucky points, travel & turf splits, and player value."
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="masthead">
-    <div class="container masthead-inner">
-      <div class="masthead-title">
-        <span class="club-code">SDFC</span>
-        <div>
-          <h1>San Diego FC</h1>
-          <p class="subtitle" id="mastheadSubtitle">MLS Matchday Pulse &amp; Analytics</p>
+  <!-- FLOODLIGHT OPENING STAGE (bleeds to y=0) -->
+  <section class="stadium-stage" id="top">
+    <header class="stage-nav container">
+      <div class="club-brand">
+        <span class="brand-name">San Diego FC</span>
+        <span class="brand-sub" id="metaUpdated">Updated automatically after every match</span>
+      </div>
+      <div class="nav-right">
+        <div class="season-switch" id="seasonSwitch" role="tablist" aria-label="Choose season"></div>
+        <a href="https://kevinlwebb.github.io/snapdragon-matchday/" class="nav-link">Matchday Guide</a>
+        <a href="https://github.com/kevinlwebb/sdfc-analytics" target="_blank" rel="noopener noreferrer" class="nav-link">GitHub</a>
+      </div>
+    </header>
+
+    <div class="container scoreboard-wrap">
+      <div class="match-context">
+        <span id="spotMeta">Match 34 · Snapdragon Stadium</span>
+        <button type="button" id="resetLatestBtn" class="reset-link" hidden>Back to latest match</button>
+      </div>
+
+      <div class="scoreboard">
+        <div class="team-col home">
+          <span class="team-name">San Diego FC</span>
+          <span class="team-xg" id="spotSdfcXg">1.45 xG</span>
+        </div>
+        <div class="score-center">
+          <div class="score-digits" id="spotScore">0 – 1</div>
+          <span class="result-word" id="spotVerdictTag">Home defeat</span>
+        </div>
+        <div class="team-col away">
+          <span class="team-name" id="spotOppName">Sporting KC</span>
+          <span class="team-xg" id="spotOppXg">2.71 xG</span>
         </div>
       </div>
-      <div class="masthead-meta">
-        <div class="meta-row">
-          <span class="meta-label">Updated</span>
-          <span class="meta-value mono" id="metaLatestMatch">—</span>
+
+      <p class="match-verdict" id="spotStory">
+        Loading latest match story…
+      </p>
+
+      <!-- Visual Expected Goals Tug-of-War -->
+      <div class="xg-tug" aria-label="Expected goals share">
+        <div class="xg-bar-track">
+          <div class="xg-bar-sd" id="xgBarSd" style="width: 50%"></div>
+          <div class="xg-bar-opp" id="xgBarOpp" style="width: 50%"></div>
         </div>
-        <span class="live-pill" id="metaSourcePill">Live ASA API</span>
+        <div class="xg-bar-caption">
+          <span>Share of quality scoring chances (xG)</span>
+          <span id="spotXgdDelta">—</span>
+        </div>
       </div>
-    </div>
-  </header>
 
-  <!-- ALWAYS-VISIBLE MATCHDAY PULSE STRIP -->
-  <section class="pulse-band" aria-label="Matchday Pulse">
-    <div class="container">
-      <div id="errorBanner" class="error-banner hidden" role="alert"></div>
-      <div class="pulse-grid">
-        <!-- 1. Latest Match Spotlight -->
-        <article class="pulse-card spotlight-card" id="spotlightCard">
-          <div class="pulse-card-head">
-            <div class="pulse-kicker-wrap">
-              <span class="pulse-kicker" id="spotlightKicker">Latest Match</span>
-              <span class="pulse-chip-sm mono" id="spotlightMatchNum">—</span>
-            </div>
-            <button type="button" id="resetSpotlightBtn" class="reset-btn hidden">Reset to Latest</button>
-          </div>
-
-          <div class="scoreboard-row">
-            <div class="scoreboard-main">
-              <span class="res-pill" id="spotlightResult">—</span>
-              <span class="scoreboard-score mono" id="spotlightScore">SD — – —</span>
-            </div>
-            <div class="scoreboard-meta" id="spotlightDateVenue">—</div>
-          </div>
-
-          <div class="tug-wrap">
-            <div class="tug-labels">
-              <span class="tug-side left mono" id="spotlightSdfcXg">SD — xG</span>
-              <span class="tug-xgd mono" id="spotlightXgd">xGD —</span>
-              <span class="tug-side right mono" id="spotlightOppXg">— xG</span>
-            </div>
-            <div class="tug-track" aria-label="Expected goals tug-of-war">
-              <div class="tug-bar-sdfc" id="tugBarSdfc" style="width: 50%"></div>
-              <div class="tug-divider"></div>
-              <div class="tug-bar-opp" id="tugBarOpp" style="width: 50%"></div>
-            </div>
-          </div>
-
-          <div class="spotlight-footer">
-            <span class="micro-tag" id="spotlightMicroTag">Loading match data…</span>
-            <span class="venue-micro mono" id="spotlightVenueMeta"></span>
-          </div>
-        </article>
-
-        <!-- 2. Last 5 Momentum -->
-        <article class="pulse-card momentum-card" id="momentumCard">
-          <div class="pulse-card-head">
-            <span class="pulse-kicker">Last 5 Momentum</span>
-            <span class="pulse-chip-sm mono" id="momentumRecord">—</span>
-          </div>
-          <div class="momentum-chips" id="momentumChips"></div>
-          <div class="momentum-foot">
-            <span class="momentum-hint">Click any match to spotlight</span>
-            <span class="mono momentum-avg-xgd" id="momentumAvgXgd">Avg xGD —</span>
-          </div>
-        </article>
-
-        <!-- 3. Season Position & Luck Gauge -->
-        <article class="pulse-card gauge-card" id="seasonGaugeCard">
-          <div class="pulse-card-head">
-            <span class="pulse-kicker" id="gaugeSeasonLabel">Season Pulse</span>
-            <span class="pulse-chip-sm mono" id="gaugePpg">— PPG</span>
-          </div>
-
-          <div class="season-compact-line">
-            <span class="season-record mono" id="gaugeRecord">—</span>
-            <span class="season-xpts mono" id="gaugeXpts">— xPts</span>
-          </div>
-
-          <div class="luck-gauge-wrap">
-            <div class="luck-gauge-title">
-              <span>Luck Meter (Pts &minus; xPts)</span>
-              <button type="button" class="help-tip inline" data-metric="xpts" aria-label="Explain Expected Points">?</button>
-            </div>
-            <div class="luck-scale" id="luckGaugeScale">
-              <div class="luck-track">
-                <div class="luck-zone neg"></div>
-                <div class="luck-zone pos"></div>
-                <div class="luck-zero-tick"></div>
-                <div class="luck-connector hidden" id="luckConnector"></div>
-                <div class="luck-dot prev hidden" id="luckDotPrev">
-                  <span class="luck-dot-label" id="luckLabelPrev"></span>
-                </div>
-                <div class="luck-dot curr" id="luckDotCurr">
-                  <span class="luck-dot-label" id="luckLabelCurr"></span>
-                </div>
-              </div>
-              <div class="luck-axis mono">
-                <span>&minus;15 Unlucky</span>
-                <span>0 Fair</span>
-                <span>+15 Clinical</span>
-              </div>
-            </div>
-          </div>
-        </article>
+      <!-- Clickable Last 5 Form Strip -->
+      <div class="form-strip-wrap">
+        <span class="form-label" id="formLabel">Last 5 matches · Click any game</span>
+        <div class="form-strip" id="recentFormStrip"></div>
       </div>
     </div>
   </section>
 
-  <!-- STICKY 4-TAB BAR -->
-  <nav class="tab-bar" aria-label="Analytics sections">
-    <div class="container tab-bar-inner" role="tablist">
-      <button class="tab-link active" role="tab" aria-selected="true" data-tab="overview">
-        Season Pulse
-      </button>
-      <button class="tab-link" role="tab" aria-selected="false" data-tab="matches">
-        Matches &amp; xG
-      </button>
-      <button class="tab-link" role="tab" aria-selected="false" data-tab="travel">
-        Travel &amp; Conditions
-      </button>
-      <button class="tab-link" role="tab" aria-selected="false" data-tab="payroll">
-        Payroll &amp; Value (g+)
-      </button>
+  <!-- WARM MATCHDAY PROGRAM BODY -->
+  <main class="program-body">
+    <div class="container">
+      <!-- 1. Are San Diego Lucky or Unlucky? -->
+      <section class="story-section" aria-labelledby="h-season">
+        <div class="section-split">
+          <div class="section-intro">
+            <h2 id="h-season">Are San Diego getting the points they deserve?</h2>
+            <p class="story-copy" id="luckNarrative">
+              Comparing actual MLS points against expected points (xPts) from the quality of chances created and conceded.
+            </p>
+          </div>
+          <div class="season-numbers">
+            <div class="big-stat">
+              <strong id="statRecord">—</strong>
+              <span>Record (W-D-L)</span>
+            </div>
+            <div class="big-stat">
+              <strong id="statPoints">—</strong>
+              <span>Actual points</span>
+            </div>
+            <div class="big-stat">
+              <strong id="statXpoints">—</strong>
+              <span>Expected points</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Luck Pendulum -->
+        <div class="luck-meter">
+          <div class="luck-meter-labels">
+            <span>Unlucky (deserving more points)</span>
+            <strong id="luckDeltaLabel">Even</strong>
+            <span>Clinical / lucky (ahead of expected)</span>
+          </div>
+          <div class="luck-rail">
+            <div class="luck-center-mark"></div>
+            <div class="luck-marker" id="luckMarker" style="left: 50%"></div>
+          </div>
+        </div>
+
+        <!-- 3 Memorable Games of the Season -->
+        <div class="highlights-row" id="extremesRow"></div>
+      </section>
+
+      <!-- 2. Every Game This Season (Interactive Momentum Bars) -->
+      <section class="story-section" aria-labelledby="h-timeline">
+        <div class="section-top">
+          <div>
+            <h2 id="h-timeline">Every match of the season</h2>
+            <p class="story-copy">Bars above the line mean San Diego created better chances than their opponent. Click any match to load it onto the scoreboard above.</p>
+          </div>
+          <div class="legend-inline">
+            <span><i class="dot win"></i>Win</span>
+            <span><i class="dot draw"></i>Draw</span>
+            <span><i class="dot loss"></i>Loss</span>
+          </div>
+        </div>
+        <div class="timeline-chart" id="matchTimeline" aria-label="Season match-by-match xG chart"></div>
+      </section>
+
+      <!-- 3. Travel, Turf & Altitude Impact -->
+      <section class="story-section" aria-labelledby="h-travel">
+        <div class="section-split">
+          <div class="section-intro">
+            <h2 id="h-travel">How travel, turf, and altitude affect results</h2>
+            <p class="story-copy" id="travelNarrative">
+              MLS road trips are brutal. Here is how San Diego performs at Snapdragon Stadium versus on the road, on artificial turf, and at high altitude.
+            </p>
+          </div>
+          <div class="season-numbers">
+            <div class="big-stat">
+              <strong id="statMiles">—</strong>
+              <span>Miles traveled</span>
+            </div>
+            <div class="big-stat">
+              <strong id="statTz">—</strong>
+              <span>Timezone hops</span>
+            </div>
+            <div class="big-stat">
+              <strong id="statShortRest">—</strong>
+              <span>Short-rest games</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="splits-grid" id="splitsGrid"></div>
+      </section>
+
+      <!-- 4. Player Value: Who Delivers the Most Impact? -->
+      <section class="story-section" aria-labelledby="h-payroll">
+        <div class="section-top">
+          <div>
+            <h2 id="h-payroll">Who gives San Diego the best bang for the buck?</h2>
+            <p class="story-copy">Pairing official MLSPA salaries with American Soccer Analysis Goals Added (g+) to see which players outperform their contracts.</p>
+          </div>
+          <div class="sort-tabs" role="tablist" aria-label="Sort players">
+            <button type="button" class="sort-btn is-active" data-sort="gplus">Most impact</button>
+            <button type="button" class="sort-btn" data-sort="value">Best value</button>
+            <button type="button" class="sort-btn" data-sort="salary">Highest paid</button>
+          </div>
+        </div>
+
+        <div class="spotlight-trio" id="playerSpotlights"></div>
+
+        <div class="table-scroll">
+          <table class="clean-table" id="payrollTable">
+            <thead>
+              <tr>
+                <th>Player</th>
+                <th>Pos</th>
+                <th class="num">Minutes</th>
+                <th class="num">Salary</th>
+                <th class="num">Goals Added (g+)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. Expansion Era Comparison -->
+      <section class="story-section last" aria-labelledby="h-expansion">
+        <h2 id="h-expansion">How San Diego stacks up against MLS expansion history</h2>
+        <p class="story-copy">Points per game across every modern MLS expansion club's debut and early seasons.</p>
+        <div class="expansion-bars" id="expansionBars"></div>
+      </section>
     </div>
-  </nav>
-
-  <main class="container main">
-    <!-- TAB 1: SEASON PULSE -->
-    <section id="tab-overview" class="tab-panel active" role="tabpanel">
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>
-              Points vs. Expected Points (xPts)
-              <button type="button" class="help-tip" data-metric="xpts" aria-label="Explain xPts">?</button>
-            </h2>
-            <p class="panel-note">Green fill = outperforming chances &middot; Red fill = leaving points on the table</p>
-          </div>
-          <div class="segmented" id="seasonToggleGroup" role="group" aria-label="Season selector"></div>
-        </div>
-        <div class="chart-legend" id="cumLegend"></div>
-        <div class="chart-wrap">
-          <svg id="cumPointsSvg" class="chart-svg" viewBox="0 0 920 320" role="img" aria-label="Cumulative Points versus Expected Points"></svg>
-          <div id="cumTooltip" class="tooltip hidden"></div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 id="expansionTitle">Expansion-Era Benchmark</h2>
-            <p class="panel-note">SDFC vs. 2017–2023 MLS expansion debuts (regular season points)</p>
-          </div>
-        </div>
-        <div class="two-col-bench">
-          <div class="chart-wrap">
-            <svg id="expansionSvg" class="chart-svg" viewBox="0 0 460 265" role="img" aria-label="Expansion era points comparison"></svg>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table" id="expansionTable">
-              <thead>
-                <tr>
-                  <th>Club</th>
-                  <th class="num">Yr</th>
-                  <th class="num">W-D-L</th>
-                  <th class="num">Pts</th>
-                  <th class="num">PPG</th>
-                  <th class="num">GD</th>
-                  <th>Playoffs</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>Season Ledger</h2>
-            <p class="panel-note">Regular-season totals &amp; year-over-year delta</p>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table" id="seasonSummaryTable">
-            <thead>
-              <tr>
-                <th>Season</th>
-                <th class="num">GP</th>
-                <th class="num">W-D-L</th>
-                <th class="num">Pts</th>
-                <th class="num">xPts</th>
-                <th class="num">Pts&minus;xPts</th>
-                <th class="num">PPG</th>
-                <th class="num">GF</th>
-                <th class="num">GA</th>
-                <th class="num">GD</th>
-                <th class="num">xGF</th>
-                <th class="num">xGA</th>
-                <th class="num">xGD</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: MATCHES & xG -->
-    <section id="tab-matches" class="tab-panel" role="tabpanel">
-      <div id="extremesStrip" class="extremes-strip"></div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>
-              <span id="matchChartTitle">Match-by-Match xG Differential</span>
-              <button type="button" class="help-tip" data-metric="xgd" aria-label="Explain xGD">?</button>
-              <button type="button" class="help-tip" data-metric="xg" aria-label="Explain xG">?</button>
-            </h2>
-            <p class="panel-note">Click any bar to load that match into the top spotlight &middot; Blue line = 5-match rolling xGD</p>
-          </div>
-          <div class="chart-legend compact">
-            <span class="legend-item"><span class="swatch pos"></span>+xGD</span>
-            <span class="legend-item"><span class="swatch neg"></span>&minus;xGD</span>
-            <span class="legend-item"><span class="swatch-line primary"></span>5G Rolling</span>
-          </div>
-        </div>
-        <div class="chart-wrap">
-          <svg id="matchXgdSvg" class="chart-svg" viewBox="0 0 920 250" role="img" aria-label="Match xG differential chart"></svg>
-          <div id="matchTooltip" class="tooltip hidden"></div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 id="matchLogTitle">Match Log</h2>
-            <p class="panel-note" id="matchCountNote">—</p>
-          </div>
-          <div class="controls-bar">
-            <select id="matchVenueFilter" class="control-select" aria-label="Filter by venue">
-              <option value="ALL">All Venues</option>
-              <option value="H">Home Only</option>
-              <option value="A">Away Only</option>
-            </select>
-            <select id="matchResultFilter" class="control-select" aria-label="Filter by result">
-              <option value="ALL">All Results</option>
-              <option value="W">Wins</option>
-              <option value="D">Draws</option>
-              <option value="L">Losses</option>
-            </select>
-            <input id="matchSearchInput" class="control-input" type="search" placeholder="Filter opponent…" aria-label="Filter opponent" />
-            <button type="button" id="downloadMatchesCsv" class="btn-outline">Download CSV</button>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table sortable clickable-rows" id="matchLogTable">
-            <thead>
-              <tr>
-                <th class="num" data-sort="match_num">#</th>
-                <th data-sort="date">Date</th>
-                <th data-sort="venue">H/A</th>
-                <th data-sort="opponent_name">Opponent</th>
-                <th class="num">Score</th>
-                <th data-sort="result">Res</th>
-                <th class="num" data-sort="sdfc_xg">xGF</th>
-                <th class="num" data-sort="opp_xg">xGA</th>
-                <th class="num" data-sort="xg_diff">xGD</th>
-                <th class="num" data-sort="xpoints">xPts</th>
-                <th class="num" data-sort="travel_miles">Travel</th>
-                <th class="num" data-sort="days_rest">Rest</th>
-                <th data-sort="surface">Surface</th>
-                <th class="num" data-sort="elevation_m">Elev</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: TRAVEL & CONDITIONS -->
-    <section id="tab-travel" class="tab-panel" role="tabpanel">
-      <div id="travelStatStrip" class="stat-strip"></div>
-
-      <div id="travelSplitCards" class="split-cards-grid"></div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 id="roadTripsTitle">Road-Trip Ledger</h2>
-            <p class="panel-note">Flight distance from SD, timezone hops, elevation, and stress index (0–100)</p>
-          </div>
-          <div class="controls-bar">
-            <button type="button" id="toggleRoadTripsBtn" class="btn-outline" aria-expanded="true">Collapse Table</button>
-            <button type="button" id="downloadTripsCsv" class="btn-outline">Download CSV</button>
-          </div>
-        </div>
-        <div class="table-wrap" id="roadTripsTableWrap">
-          <table class="data-table sortable" id="roadTripsTable">
-            <thead>
-              <tr>
-                <th class="num" data-sort="match_num">#</th>
-                <th data-sort="date">Date</th>
-                <th data-sort="opponent_name">Opponent</th>
-                <th>Venue</th>
-                <th class="num">Score</th>
-                <th data-sort="result">Res</th>
-                <th class="num" data-sort="xg_diff">xGD</th>
-                <th class="num" data-sort="distance_from_sd_miles">From SD</th>
-                <th class="num" data-sort="travel_from_prev_miles">Prev Leg</th>
-                <th class="num" data-sort="tz_hops">TZ</th>
-                <th class="num" data-sort="elevation_m">Elev</th>
-                <th data-sort="surface">Surface</th>
-                <th class="num" data-sort="days_rest">Rest</th>
-                <th class="num" data-sort="stress_index">Stress</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: PAYROLL & VALUE (g+) -->
-    <section id="tab-payroll" class="tab-panel" role="tabpanel">
-      <div id="payrollStatStrip" class="stat-strip"></div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>
-              Salary vs. Goals Added (g+)
-              <button type="button" class="help-tip" data-metric="gplus" aria-label="Explain Goals Added g+">?</button>
-            </h2>
-            <p class="panel-note">Dot size scales with minutes played &middot; Dashed lines = median salary &amp; 0.0 g+</p>
-          </div>
-          <div class="chart-legend compact">
-            <span class="legend-item"><span class="dot pos"></span>+g+ Above Avg</span>
-            <span class="legend-item"><span class="dot neg"></span>&minus;g+ Below Avg</span>
-          </div>
-        </div>
-        <div class="chart-wrap">
-          <svg id="payrollScatterSvg" class="chart-svg" viewBox="0 0 920 365" role="img" aria-label="Guaranteed compensation versus goals added quadrant scatter plot"></svg>
-          <div id="scatterTooltip" class="tooltip hidden"></div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 id="payrollTableTitle">Squad Payroll &amp; g+ Efficiency</h2>
-            <p class="panel-note" id="payrollNote">—</p>
-          </div>
-          <div class="controls-bar">
-            <select id="payrollFilter" class="control-select" aria-label="Filter players">
-              <option value="ALL">All Players</option>
-              <option value="MATCHED">With Both Salary &amp; g+</option>
-              <option value="GPLUS">With g+ Minutes</option>
-            </select>
-            <input id="payrollSearch" class="control-input" type="search" placeholder="Search player…" aria-label="Search player" />
-            <button type="button" id="downloadPayrollCsv" class="btn-outline">Download CSV</button>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table sortable" id="payrollTable">
-            <thead>
-              <tr>
-                <th data-sort="player_name">Player</th>
-                <th data-sort="general_position">Pos</th>
-                <th class="num" data-sort="minutes_played">Min</th>
-                <th class="num" data-sort="base_salary_usd">Base</th>
-                <th class="num" data-sort="guaranteed_comp_usd">Guaranteed</th>
-                <th class="num" data-sort="gplus_above_avg">g+</th>
-                <th class="num" data-sort="gplus_per_96">g+/96</th>
-                <th class="num" data-sort="gplus_per_100k">g+/$100k</th>
-                <th>Top Action</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
   </main>
 
-  <div id="metricPopover" class="metric-popover hidden" role="tooltip"></div>
-
-  <footer class="site-footer">
+  <footer class="program-footer">
     <div class="container footer-inner">
-      <div>
-        <strong>Source:</strong>
-        <span id="footerSource">American Soccer Analysis API</span>
-        &middot; Seasons: <span class="mono" id="footerSeasons">—</span>
-        &middot; MLSPA: <span class="mono" id="footerMlspa">—</span>
-      </div>
-      <div>
-        Generated: <span class="mono" id="footerBuilt">—</span>
-      </div>
+      <span>Live data via American Soccer Analysis &amp; MLSPA · Rebuilt automatically via GitHub Actions</span>
+      <a href="https://kevinlwebb.github.io/">Kevin Webb</a>
     </div>
   </footer>
 
