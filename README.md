@@ -3,7 +3,7 @@
 A dedicated, zero-cost (**$0**) San Diego FC personal analytics hub and static GitHub Pages dashboard styled in **Chrome & Azul** (`#00263A` / `#003A5D`, `#C4CED4`, and San Diego coastal gradients).
 
 Built to integrate and showcase:
-- **`pitchcontext`** — Western Conference travel distance, timezone hops, altitude (Colorado/RSL), artificial turf (Seattle/Portland/Vancouver), and Snapdragon Stadium's mild coastal climate.
+- **`pitchclimate`** — Western Conference travel distance, timezone hops, altitude (Colorado/RSL), artificial turf (Seattle/Portland/Vancouver), and Snapdragon Stadium's mild coastal climate.
 - **`mls-cap`** — MLS salary cap compliance, GAM/TAM flexibility, Designated Player (DP), U22 Initiative, International, Senior, and Supplemental roster slot tracking.
 - **`usfootballpy`** & **`itscalledsoccer`** — Matchday fixtures, expansion-era benchmarks, and Opta/ASA 100×100 shot-coordinate maps.
 
@@ -56,7 +56,7 @@ python3 -m http.server 8000 --directory docs
 # Open http://localhost:8000
 ```
 
-When `pitchcontext`, `mls-cap`, `usfootballpy`, or `itscalledsoccer` are installed in the environment, `pipeline/build_site_data.py` automatically detects them and reports their status in `meta.integrations`.
+When `pitchclimate`, `mls-cap`, `usfootballpy`, or `itscalledsoccer` are installed in the environment, `pipeline/build_site_data.py` automatically detects them and reports their status in `meta.integrations`.
 
 ---
 

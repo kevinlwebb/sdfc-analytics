@@ -45,7 +45,7 @@ SNAPDRAGON_TZ = "America/Los_Angeles"
 SNAPDRAGON_COORDS = (32.7844, -117.1228)
 
 # Embedded 30-club MLS stadium metadata (coordinates, elevation_m, surface, timezone)
-# sourced from pitchcontext's mls_stadiums.json, keyed by ASA team abbreviation.
+# sourced from pitchclimate's mls_stadiums.json, keyed by ASA team abbreviation.
 MLS_STADIUMS_BY_ABBR: dict[str, dict[str, Any]] = {
     "SD": {
         "stadium": "Snapdragon Stadium",
